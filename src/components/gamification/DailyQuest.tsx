@@ -1,5 +1,4 @@
 
-import { useLanguage } from "../../contexts/LanguageContext";
 import NutritionQuest from "./NutritionQuest";
 
 interface DailyQuestsProps {
@@ -8,7 +7,6 @@ interface DailyQuestsProps {
 }
 
 const DailyQuests = ({ userId, onQuestComplete }: DailyQuestsProps) => {
-  const { language } = useLanguage();
   const addPoints = async (points: number, reason: string) => { await onQuestComplete(reason, points); };
   return <NutritionQuest userId={userId} addPoints={addPoints} />;
 };

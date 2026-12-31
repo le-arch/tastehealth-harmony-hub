@@ -4,7 +4,6 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { useLanguage } from '@/contexts/LanguageContext';
 import { motion } from 'framer-motion';
 import { toast } from 'sonner';
 import { getLS, setLS, LS_KEYS, BMIEntry } from '@/utils/localStorage';
@@ -17,13 +16,8 @@ const BMICalculator = () => {
   const [bmi, setBmi] = useState<number | null>(null);
   const [status, setStatus] = useState<string>('');
   const [history, setHistory] = useState<BMIEntry[]>(getLS(LS_KEYS.BMI_LOG, []));
-  const { language } = useLanguage();
 
-  const t = language === 'fr' ? {
-    title: "Calculateur d'IMC", height: "Taille (cm)", weight: "Poids (kg)",
-    calculate: "Calculer et Sauvegarder", yourBMI: "Votre IMC", status: "État",
-    underweight: "Insuffisance pondérale", normal: "Normal", overweight: "Surpoids", obese: "Obésité", history: "Historique",
-  } : {
+  const t = {
     title: "BMI Calculator", height: "Height (cm)", weight: "Weight (kg)",
     calculate: "Calculate & Save", yourBMI: "Your BMI", status: "Status",
     underweight: "Underweight", normal: "Normal", overweight: "Overweight", obese: "Obese", history: "History",

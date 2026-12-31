@@ -21,6 +21,7 @@ interface RichTextEditorProps {
 const RichTextEditor: React.FC<RichTextEditorProps> = ({ 
   value, onChange, placeholder = 'Write something...', minRows = 8, onImageUpload, simple = false
 }) => {
+  const actualPlaceholder = placeholder;
   const isSimple = simple;
   const editorRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -349,13 +350,13 @@ const RichTextEditor: React.FC<RichTextEditorProps> = ({
         <textarea
           value={value}
           onChange={(e) => onChange(e.target.value)}
-          placeholder={placeholder}
+          placeholder={actualPlaceholder}
           rows={Math.max(minRows, 6)}
           className="w-full p-3 text-sm resize-none outline-none border-none bg-transparent placeholder:text-muted-foreground"
         />
         <div className="px-3 py-2 border-t border-input bg-muted/20 text-xs text-muted-foreground flex justify-between">
-          <span>{value.length} characters • {value.split('\n').length} lines</span>
-          <span className={value.trim() ? 'text-green-500' : 'text-muted-foreground'}>{value.trim() ? '✓ Ready' : 'Empty'}</span>
+          <span>{value.length} {'characters'} • {value.split('\n').length} {'lines'}</span>
+          <span className={value.trim() ? 'text-green-500' : 'text-muted-foreground'}>{value.trim() ? ('✓ Ready') : ('Empty')}</span>
         </div>
       </div>
     );
@@ -391,7 +392,7 @@ const RichTextEditor: React.FC<RichTextEditorProps> = ({
                 <Image className="h-4 w-4" />
               </Button>
             </TooltipTrigger>
-            <TooltipContent side="bottom"><p>Insert Image</p></TooltipContent>
+            <TooltipContent side="bottom"><p>{'Insert Image'}</p></TooltipContent>
           </Tooltip>
           
           <div className="w-px h-6 bg-border mx-1" />
@@ -402,7 +403,7 @@ const RichTextEditor: React.FC<RichTextEditorProps> = ({
                 <Undo className="h-4 w-4" />
               </Button>
             </TooltipTrigger>
-            <TooltipContent side="bottom"><p>Undo (Ctrl+Z)</p></TooltipContent>
+            <TooltipContent side="bottom"><p>{'Undo (Ctrl+Z)'}</p></TooltipContent>
           </Tooltip>
           
           <Tooltip>
@@ -411,7 +412,7 @@ const RichTextEditor: React.FC<RichTextEditorProps> = ({
                 <Redo className="h-4 w-4" />
               </Button>
             </TooltipTrigger>
-            <TooltipContent side="bottom"><p>Redo (Ctrl+Y)</p></TooltipContent>
+            <TooltipContent side="bottom"><p>{'Redo (Ctrl+Y)'}</p></TooltipContent>
           </Tooltip>
           
           <div className="flex-1" />
@@ -424,15 +425,15 @@ const RichTextEditor: React.FC<RichTextEditorProps> = ({
             </PopoverTrigger>
             <PopoverContent className="w-72">
               <div className="space-y-2">
-                <h4 className="font-medium text-sm">Formatting Guide</h4>
+                <h4 className="font-medium text-sm">{'Formatting Guide'}</h4>
                 <p className="text-xs text-muted-foreground">
-                  Select text and click toolbar buttons to format. Use keyboard shortcuts for quick formatting.
+                  {'Select text and click toolbar buttons to format. Use keyboard shortcuts for quick formatting.'}
                 </p>
                 <div className="grid grid-cols-2 gap-1.5 text-xs">
-                  <div className="p-1.5 bg-muted/30 rounded"><strong>Bold</strong> — Ctrl+B</div>
-                  <div className="p-1.5 bg-muted/30 rounded"><em>Italic</em> — Ctrl+I</div>
-                  <div className="p-1.5 bg-muted/30 rounded">Undo — Ctrl+Z</div>
-                  <div className="p-1.5 bg-muted/30 rounded">Redo — Ctrl+Y</div>
+                  <div className="p-1.5 bg-muted/30 rounded"><strong>{'Bold'}</strong> — Ctrl+B</div>
+                  <div className="p-1.5 bg-muted/30 rounded"><em>{'Italic'}</em> — Ctrl+I</div>
+                  <div className="p-1.5 bg-muted/30 rounded">{'Undo'} — Ctrl+Z</div>
+                  <div className="p-1.5 bg-muted/30 rounded">{'Redo'} — Ctrl+Y</div>
                 </div>
               </div>
             </PopoverContent>
@@ -446,7 +447,7 @@ const RichTextEditor: React.FC<RichTextEditorProps> = ({
           suppressContentEditableWarning
           onInput={handleInput}
           onKeyDown={handleKeyDown}
-          data-placeholder={placeholder}
+          data-placeholder={actualPlaceholder}
           className="w-full p-4 text-sm focus:outline-none bg-background overflow-y-auto
             [&:empty]:before:content-[attr(data-placeholder)] [&:empty]:before:text-muted-foreground [&:empty]:before:italic
             [&_h1]:text-xl [&_h1]:font-bold [&_h1]:mt-4 [&_h1]:mb-2 [&_h1]:border-b [&_h1]:pb-1

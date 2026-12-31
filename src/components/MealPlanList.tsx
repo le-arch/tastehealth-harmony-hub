@@ -6,29 +6,41 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { CalendarDays, Trash2, Plus, X, Search, Edit3, Utensils, Clock, Calendar } from 'lucide-react';
 import { toast } from 'sonner';
-import { getLS, setLS, LS_KEYS, MealPlan, MealPlanItem, DAYS_OF_WEEK, createEmptyWeek } from '@/utils/localStorage';
+import { getLS, setLS, LS_KEYS, MealPlan, MealPlanDay, MealPlanItem, DAYS_OF_WEEK } from '@/utils/localStorage';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { MEAL_DATABASE } from '@/data/mealDatabase';
-import { format, addDays, startOfWeek, parseISO, isSameDay } from 'date-fns';
+import { getMealDatabase } from '@/utils/customMealDatabase';
+import { MealCategory } from '@/data/mealDatabase';
+import T from '@/components/T';
+import { format, addDays, startOfWeek, isSameDay } from 'date-fns';
+import { getDateLocale } from '@/i18n/dateLocale';
+import { useMealSearch } from '@/i18n/useMealSearch';
+import BarcodeLookup from '@/features/nutrition-intelligence/BarcodeLookup';
+import MealPhotoInput from '@/features/nutrition-intelligence/MealPhotoInput';
+import RecipeEstimateEditor, { EMPTY_RECIPE } from '@/features/nutrition-intelligence/RecipeEstimateEditor';
+import { estimateRecipe, type RecipeEstimate } from '@/features/nutrition-intelligence/estimate';
 
-type MealCategory = 'breakfast' | 'lunch' | 'dinner' | 'snacks';
-const CATEGORIES: MealCategory[] = ['breakfast', 'lunch', 'dinner', 'snacks'];
+const CATEGORIES: MealCategory[] = ['breakfast', 'lunch', 'dinner', 'snacks', 'drinks', 'fruits'];
 const CATEGORY_COLORS: Record<string, string> = {
   breakfast: 'from-amber-500/10 to-orange-500/10 border-amber-200 dark:border-amber-800/30',
   lunch: 'from-green-500/10 to-emerald-500/10 border-green-200 dark:border-green-800/30',
   dinner: 'from-blue-500/10 to-indigo-500/10 border-blue-200 dark:border-blue-800/30',
   snacks: 'from-purple-500/10 to-pink-500/10 border-purple-200 dark:border-purple-800/30',
+  drinks: 'from-cyan-500/10 to-sky-500/10 border-cyan-200 dark:border-cyan-800/30',
+  fruits: 'from-rose-500/10 to-pink-500/10 border-rose-200 dark:border-rose-800/30',
 };
 const CATEGORY_ICONS: Record<string, string> = { 
   breakfast: '🌅', 
   lunch: '☀️', 
   dinner: '🌙', 
-  snacks: '🍿' 
+  snacks: '🍿',
+  drinks: '🥤',
+  fruits: '🍎'
 };
+const categoryLabel = (category: MealCategory, language: string) => category;
 const DAY_COLORS = [
   'bg-red-500/10', 
   'bg-orange-500/10', 
@@ -44,7 +56,9 @@ const DEFAULT_MEAL_TIMES: Record<MealCategory, string> = {
   breakfast: '08:00',
   lunch: '12:30',
   dinner: '19:00',
-  snacks: '15:30'
+  snacks: '15:30',
+  drinks: '10:00',
+  fruits: '10:30'
 };
 
 // Time suggestions for quick selection
@@ -54,13 +68,13 @@ const TIME_SUGGESTIONS = [
 ];
 
 // Get week dates based on a reference date
-const getWeekDates = (referenceDate: Date = new Date()) => {
+const getWeekDates = (referenceDate: Date = new Date(), language = 'en') => {
   const weekStart = startOfWeek(referenceDate, { weekStartsOn: 1 }); // Start from Monday
   return DAYS_OF_WEEK.map((day, index) => ({
     dayName: day,
     date: addDays(weekStart, index),
-    formattedDate: format(addDays(weekStart, index), 'MMM d, yyyy'),
-    shortDate: format(addDays(weekStart, index), 'MMM d'),
+    formattedDate: format(addDays(weekStart, index), 'PP', { locale: getDateLocale(language) }),
+    shortDate: format(addDays(weekStart, index), 'MMM d', { locale: getDateLocale(language) }),
     dayOfMonth: format(addDays(weekStart, index), 'd'),
     isToday: isSameDay(addDays(weekStart, index), new Date())
   }));
@@ -80,17 +94,26 @@ export function MealPlanList({ searchFilter = '' }: { searchFilter?: string }) {
   const [addCategory, setAddCategory] = useState<MealCategory>('breakfast');
   const [addMealName, setAddMealName] = useState('');
   const [addMealCalories, setAddMealCalories] = useState('');
+  const [mealPhoto, setMealPhoto] = useState('');
+  const [recipeEstimate, setRecipeEstimate] = useState<RecipeEstimate>(EMPTY_RECIPE);
+  const estimatedNutrition = estimateRecipe(recipeEstimate);
+  const manualCalories = Number(addMealCalories);
+  const customCalories = addMealCalories.trim()
+    ? (Number.isFinite(manualCalories) && manualCalories > 0 ? manualCalories : undefined)
+    : estimatedNutrition?.calories;
   const [addMealTime, setAddMealTime] = useState(DEFAULT_MEAL_TIMES.breakfast);
   const [addMealMode, setAddMealMode] = useState<'database' | 'custom'>('database');
   const [mealSearch, setMealSearch] = useState('');
+  const matchesMeal = useMealSearch(Boolean(mealSearch.trim()));
   const [weekOffset, setWeekOffset] = useState(0); // 0 = current week, 1 = next week, -1 = previous week
+  const [calendarDate, setCalendarDate] = useState(format(new Date(), 'yyyy-MM-dd'));
 
   // Calculate week dates based on offset
   const weekDates = useMemo(() => {
-    const baseDate = new Date();
+    const baseDate = new Date(`${calendarDate}T12:00:00`);
     baseDate.setDate(baseDate.getDate() + (weekOffset * 7));
-    return getWeekDates(baseDate);
-  }, [weekOffset]);
+    return getWeekDates(baseDate, language);
+  }, [weekOffset, calendarDate, language]);
 
   const save = (updated: MealPlan[]) => { 
     setPlans(updated); 
@@ -100,33 +123,52 @@ export function MealPlanList({ searchFilter = '' }: { searchFilter?: string }) {
   const deletePlan = (id: string) => {
     save(plans.filter(p => p.id !== id));
     if (selectedPlan === id) setSelectedPlan(null);
-    toast.success("Plan deleted");
+    toast.success(t.planDeleted);
   };
 
   const plan = plans.find(p => p.id === selectedPlan);
+  const weekKey = format(weekDates[0].date, 'yyyy-MM-dd');
+  const planDays = useMemo<Record<string, MealPlanDay>>(() => {
+    if (!plan) return {};
+    if (plan.weeks?.[weekKey]) return plan.weeks[weekKey];
+    const legacyWeek = plan.weekStart || format(startOfWeek(new Date(plan.created_at), { weekStartsOn: 1 }), 'yyyy-MM-dd');
+    return legacyWeek === weekKey ? plan.days : {};
+  }, [plan, weekKey]);
+
+  const updateWeekDays = (planId: string, days: Record<string, MealPlanDay>) => {
+    save(plans.map(p => p.id === planId
+      ? { ...p, weeks: { ...(p.weeks || {}), [weekKey]: days } }
+      : p));
+  };
 
   const addMealToPlan = () => {
     if (!addMealName.trim() || !plan) return;
+    if (typeof customCalories !== 'number' || customCalories <= 0) return;
+    const calories = Math.round(customCalories);
+    const nutrition = !addMealCalories.trim() && estimatedNutrition ? estimatedNutrition : undefined;
     const meal: MealPlanItem = { 
       id: crypto.randomUUID(), 
       name: addMealName, 
-      calories: parseInt(addMealCalories) || 0,
+      calories,
+      customMeal: true,
+      nutrition,
+      recipeEstimate: nutrition ? recipeEstimate : undefined,
+      imageUrl: mealPhoto || undefined,
       time: addMealTime || DEFAULT_MEAL_TIMES[addCategory],
       date: weekDates.find(w => w.dayName === addDay)?.date.toISOString() || new Date().toISOString()
     };
-    const updated = plans.map(p => {
-      if (p.id !== plan.id) return p;
-      const days = { ...p.days };
-      if (!days[addDay]) days[addDay] = { breakfast: [], lunch: [], dinner: [], snacks: [] };
-      days[addDay] = { ...days[addDay], [addCategory]: [...days[addDay][addCategory], meal] };
-      return { ...p, days };
-    });
-    save(updated);
+    const days = { ...planDays };
+    days[addDay] = { breakfast: [], lunch: [], dinner: [], snacks: [], drinks: [], fruits: [], ...days[addDay] };
+    if (!days[addDay][addCategory]) days[addDay][addCategory] = [];
+    days[addDay] = { ...days[addDay], [addCategory]: [...days[addDay][addCategory], meal] };
+    updateWeekDays(plan.id, days);
     // Save to daily meals for nutrition tracking
-    saveToDailyMeals(addMealName, parseInt(addMealCalories) || 0, addCategory, addMealTime, weekDates.find(w => w.dayName === addDay)?.date);
-    toast.success(`${addMealName} added to ${addDay} ${addCategory} at ${addMealTime}`);
+    saveToDailyMeals(addMealName, calories, addCategory, addMealTime, weekDates.find(w => w.dayName === addDay)?.date, meal);
+    toast.success(`${addMealName} added to ${addDay} ${addCategory} at ${addMealTime} • ~${calories} kcal estimated`);
     setAddMealName(''); 
-    setAddMealCalories(''); 
+    setAddMealCalories('');
+    setRecipeEstimate(EMPTY_RECIPE);
+    setMealPhoto('');
     setAddMealTime(DEFAULT_MEAL_TIMES[addCategory]); 
     setAddOpen(false); 
     setMealSearch('');
@@ -141,14 +183,11 @@ export function MealPlanList({ searchFilter = '' }: { searchFilter?: string }) {
       time: addMealTime || DEFAULT_MEAL_TIMES[addCategory],
       date: weekDates.find(w => w.dayName === addDay)?.date.toISOString() || new Date().toISOString()
     };
-    const updated = plans.map(p => {
-      if (p.id !== plan.id) return p;
-      const days = { ...p.days };
-      if (!days[addDay]) days[addDay] = { breakfast: [], lunch: [], dinner: [], snacks: [] };
-      days[addDay] = { ...days[addDay], [addCategory]: [...days[addDay][addCategory], meal] };
-      return { ...p, days };
-    });
-    save(updated);
+    const days = { ...planDays };
+    days[addDay] = { breakfast: [], lunch: [], dinner: [], snacks: [], drinks: [], fruits: [], ...days[addDay] };
+    if (!days[addDay][addCategory]) days[addDay][addCategory] = [];
+    days[addDay] = { ...days[addDay], [addCategory]: [...days[addDay][addCategory], meal] };
+    updateWeekDays(plan.id, days);
     saveToDailyMeals(dbMeal.name, dbMeal.nutrition.calories, addCategory, addMealTime, weekDates.find(w => w.dayName === addDay)?.date);
     toast.success(`${dbMeal.name} added to ${addDay} ${addCategory} at ${addMealTime}`);
     setAddMealName(''); 
@@ -158,11 +197,11 @@ export function MealPlanList({ searchFilter = '' }: { searchFilter?: string }) {
     setMealSearch('');
   };
 
-  const saveToDailyMeals = (name: string, calories: number, category: string, time: string, mealDate?: Date) => {
+  const saveToDailyMeals = (name: string, calories: number, category: string, time: string, mealDate?: Date, custom?: MealPlanItem) => {
     try {
       const dateKey = format(mealDate || new Date(), 'yyyy-MM-dd');
       const stored = JSON.parse(localStorage.getItem(`th_daily_meals_${dateKey}`) || '[]');
-      const dbMeal = MEAL_DATABASE.find(m => m.name === name);
+      const dbMeal = getMealDatabase().find(m => m.name === name);
       
       // Check for duplicate
       const exists = stored.some((item: any) => item.mealName === name && item.scheduledTime === time);
@@ -170,12 +209,18 @@ export function MealPlanList({ searchFilter = '' }: { searchFilter?: string }) {
       
       stored.push({
         id: crypto.randomUUID(),
-        mealId: dbMeal?.id || name,
+        mealId: custom ? custom.id : dbMeal?.id || name,
         mealName: name,
-        calories: dbMeal?.nutrition.calories || calories,
-        protein: dbMeal?.nutrition.protein || 0,
-        carbs: dbMeal?.nutrition.carbs || 0,
-        fats: dbMeal?.nutrition.fats || 0,
+        calories: custom ? calories : dbMeal?.nutrition.calories ?? calories,
+        protein: custom?.nutrition?.protein ?? dbMeal?.nutrition.protein ?? 0,
+        carbs: custom?.nutrition?.carbs ?? dbMeal?.nutrition.carbs ?? 0,
+        fats: custom?.nutrition?.fats ?? dbMeal?.nutrition.fats ?? 0,
+        nutrition: custom?.nutrition,
+        recipeEstimate: custom?.recipeEstimate,
+        imageUrl: custom?.imageUrl,
+        customMeal: Boolean(custom),
+        macrosUnknown: Boolean(custom && !custom.nutrition),
+        nutritionEstimated: Boolean(custom),
         category,
         timestamp: (mealDate || new Date()).toISOString(),
         scheduledTime: time,
@@ -186,20 +231,16 @@ export function MealPlanList({ searchFilter = '' }: { searchFilter?: string }) {
     } catch {}
   };
 
-  const filteredMeals = MEAL_DATABASE.filter(m =>
-    m.name.toLowerCase().includes(mealSearch.toLowerCase()) && m.category === addCategory
+  const filteredMeals = getMealDatabase().filter(m =>
+    matchesMeal(m, mealSearch) && m.category === addCategory
   );
 
   const removeMeal = (day: string, category: MealCategory, mealId: string) => {
     if (!plan) return;
-    const updated = plans.map(p => {
-      if (p.id !== plan.id) return p;
-      const days = { ...p.days };
-      days[day] = { ...days[day], [category]: days[day][category].filter((m: MealPlanItem) => m.id !== mealId) };
-      return { ...p, days };
-    });
-    save(updated);
-    toast.success("Meal removed");
+    const days = { ...planDays };
+    days[day] = { ...days[day], [category]: days[day][category].filter((m: MealPlanItem) => m.id !== mealId) };
+    updateWeekDays(plan.id, days);
+    toast.success(t.mealRemoved);
   };
 
   const startEditMeal = (day: string, category: MealCategory, meal: MealPlanItem) => {
@@ -212,10 +253,8 @@ export function MealPlanList({ searchFilter = '' }: { searchFilter?: string }) {
 
   const saveEditMeal = () => {
     if (!editingMeal || !plan) return;
-    const updated = plans.map(p => {
-      if (p.id !== plan.id) return p;
-      const days = { ...p.days };
-      days[editingMeal.day] = {
+    const days = { ...planDays };
+    days[editingMeal.day] = {
         ...days[editingMeal.day],
         [editingMeal.category]: days[editingMeal.day][editingMeal.category].map((m: MealPlanItem) =>
           m.id === editingMeal.meal.id ? { 
@@ -226,39 +265,18 @@ export function MealPlanList({ searchFilter = '' }: { searchFilter?: string }) {
           } : m
         ),
       };
-      return { ...p, days };
-    });
-    save(updated);
+    updateWeekDays(plan.id, days);
     setEditOpen(false); 
     setEditingMeal(null);
-    toast.success("Meal updated");
+    toast.success(t.mealUpdated);
   };
 
   const navigateWeek = (direction: 'prev' | 'next') => {
     setWeekOffset(prev => direction === 'next' ? prev + 1 : prev - 1);
   };
 
-  const t = language === 'fr'
-    ? { 
-        noPlan: "Aucun plan sélectionné", 
-        noPlans: "Aucun plan de repas", 
-        create: "Créez un plan pour commencer", 
-        selectPlan: "Sélectionner", 
-        delete: "Supprimer", 
-        addMeal: "Ajouter un repas", 
-        day: "Jour", 
-        category: "Catégorie", 
-        name: "Nom", 
-        calories: "Calories", 
-        time: "Heure", 
-        add: "Ajouter", 
-        back: "Retour aux plans",
-        week: "Semaine",
-        previousWeek: "Semaine précédente",
-        nextWeek: "Semaine suivante",
-        today: "Aujourd'hui"
-      }
-    : { 
+
+  const t = {
         noPlan: "No plan selected", 
         noPlans: "No meal plans yet", 
         create: "Create a plan to get started", 
@@ -275,7 +293,12 @@ export function MealPlanList({ searchFilter = '' }: { searchFilter?: string }) {
         week: "Week",
         previousWeek: "Previous Week",
         nextWeek: "Next Week",
-        today: "Today"
+        today: "Today", todaySchedule: "Today's Meal Schedule", todayTag: "Today", database: "Meal Database", custom: "Custom Meal",
+        search: "Search meals...", noMeals: "No meals found", mealName: "Meal Name",
+        addButton: "Add", edit: "Edit Meal", saveChanges: "Save Changes",
+        fromDatabase: "From Database", quickSelect: "Quick select", example: "e.g. Grilled Chicken Salad",
+        nameLabel: "Name", planDeleted: "Plan deleted", mealRemoved: "Meal removed", mealUpdated: "Meal updated",
+        noMatch: "No meal plans match \"{name}\"", created: "Created"
       };
 
   if (selectedPlan && plan) {
@@ -287,7 +310,7 @@ export function MealPlanList({ searchFilter = '' }: { searchFilter?: string }) {
           </Button>
           <h2 className="text-xl font-bold flex items-center gap-2">
             <Utensils className="h-5 w-5 text-primary" />
-            {plan.name}
+            <T>{plan.name}</T>
           </h2>
           
           {/* Week Navigation */}
@@ -295,6 +318,7 @@ export function MealPlanList({ searchFilter = '' }: { searchFilter?: string }) {
             <Button variant="outline" size="sm" onClick={() => navigateWeek('prev')}>
               ← {t.previousWeek}
             </Button>
+            <Input aria-label={'Choose week date'} type="date" className="w-auto" value={calendarDate} onChange={e => { setCalendarDate(e.target.value); setWeekOffset(0); }} />
             <Badge variant="outline" className="px-3 py-1">
               <Calendar className="h-3 w-3 mr-1" />
               {weekDates[0].shortDate} - {weekDates[6].shortDate}
@@ -316,9 +340,9 @@ export function MealPlanList({ searchFilter = '' }: { searchFilter?: string }) {
                 {t.addMeal}
               </Button>
             </DialogTrigger>
-            <DialogContent className="max-w-2xl">
+            <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
               <DialogHeader>
-                <DialogTitle>{t.addMeal}</DialogTitle>
+                    <DialogTitle>{t.addMeal}</DialogTitle>
               </DialogHeader>
               <div className="space-y-4">
                 <div className="grid grid-cols-2 gap-3">
@@ -332,9 +356,9 @@ export function MealPlanList({ searchFilter = '' }: { searchFilter?: string }) {
                         {weekDates.map(({ dayName, formattedDate, isToday }) => (
                           <SelectItem key={dayName} value={dayName}>
                             <div className="flex items-center gap-2">
-                              <span>{dayName}</span>
+                              <span>{format(weekDates.find(w => w.dayName === dayName)!.date, 'EEEE', { locale: getDateLocale(language) })}</span>
                               <span className="text-xs text-muted-foreground">{formattedDate}</span>
-                              {isToday && <Badge variant="secondary" className="text-[8px]">Today</Badge>}
+                              {isToday && <Badge variant="secondary" className="text-[8px]">{t.todayTag}</Badge>}
                             </div>
                           </SelectItem>
                         ))}
@@ -354,7 +378,7 @@ export function MealPlanList({ searchFilter = '' }: { searchFilter?: string }) {
                       <SelectContent>
                         {CATEGORIES.map(c => (
                           <SelectItem key={c} value={c} className="capitalize">
-                            {c}
+                            {categoryLabel(c, language)}
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -374,7 +398,7 @@ export function MealPlanList({ searchFilter = '' }: { searchFilter?: string }) {
                     />
                     <Select value={addMealTime} onValueChange={setAddMealTime}>
                       <SelectTrigger className="w-[140px]">
-                        <SelectValue placeholder="Quick select" />
+                        <SelectValue placeholder={t.quickSelect} />
                       </SelectTrigger>
                       <SelectContent>
                         {TIME_SUGGESTIONS.map(time => (
@@ -388,17 +412,19 @@ export function MealPlanList({ searchFilter = '' }: { searchFilter?: string }) {
                 <Tabs value={addMealMode} onValueChange={(v) => { 
                   setAddMealMode(v as 'database' | 'custom'); 
                   setAddMealName(''); 
-                  setAddMealCalories(''); 
+                  setAddMealCalories('');
+                  setRecipeEstimate(EMPTY_RECIPE);
+                  setMealPhoto('');
                 }}>
                   <TabsList className="grid w-full grid-cols-2">
-                    <TabsTrigger value="database">From Database</TabsTrigger>
-                    <TabsTrigger value="custom">Custom Meal</TabsTrigger>
+                    <TabsTrigger value="database">{t.fromDatabase}</TabsTrigger>
+                    <TabsTrigger value="custom">{t.custom}</TabsTrigger>
                   </TabsList>
                   <TabsContent value="database" className="space-y-3">
                     <div className="relative">
                       <Search className="absolute left-2 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                       <Input 
-                        placeholder="Search meals..." 
+                        placeholder={t.search}
                         value={mealSearch} 
                         onChange={(e) => setMealSearch(e.target.value)} 
                         className="pl-8" 
@@ -406,7 +432,7 @@ export function MealPlanList({ searchFilter = '' }: { searchFilter?: string }) {
                     </div>
                     <div className="max-h-96 overflow-y-auto space-y-2 border rounded-lg p-3 bg-muted/50">
                       {filteredMeals.length === 0 ? 
-                        <p className="text-sm text-muted-foreground text-center py-4">No meals found</p> :
+                        <p className="text-sm text-muted-foreground text-center py-4">{t.noMeals}</p> :
                         filteredMeals.map(meal => (
                           <motion.div 
                             key={meal.id} 
@@ -414,36 +440,36 @@ export function MealPlanList({ searchFilter = '' }: { searchFilter?: string }) {
                             className="flex items-center justify-between p-2 bg-background border rounded-lg hover:bg-muted transition-colors"
                           >
                             <div className="flex-1">
-                              <p className="font-medium text-sm">{meal.name}</p>
+                              <p className="font-medium text-sm"><T>{meal.name}</T></p>
                               <p className="text-xs text-muted-foreground">
                                 {meal.nutrition.calories} kcal • P: {meal.nutrition.protein}g • C: {meal.nutrition.carbs}g • F: {meal.nutrition.fats}g
                               </p>
                             </div>
-                            <Button size="sm" onClick={() => addDatabaseMealToPlan(meal)}>Add</Button>
+                            <Button size="sm" onClick={() => addDatabaseMealToPlan(meal)}>{t.addButton}</Button>
                           </motion.div>
                         ))}
                     </div>
                   </TabsContent>
                   <TabsContent value="custom" className="space-y-3">
                     <div>
-                      <Label>{t.name}</Label>
+                      <Label>{t.mealName}</Label>
                       <Input 
                         value={addMealName} 
                         onChange={e => setAddMealName(e.target.value)} 
-                        placeholder="e.g. Grilled Chicken Salad" 
+                        placeholder={t.example}
                       />
                     </div>
                     <div>
                       <Label>{t.calories}</Label>
-                      <Input 
-                        type="number" 
-                        value={addMealCalories} 
-                        onChange={e => setAddMealCalories(e.target.value)} 
-                        placeholder="e.g. 450" 
-                      />
+                      <Input type="number" min="1" value={addMealCalories}
+                        onChange={e => setAddMealCalories(e.target.value)}
+                        placeholder="Optional if you add ingredients" />
                     </div>
-                    <Button onClick={addMealToPlan} disabled={!addMealName.trim()} className="w-full">
-                      {t.add}
+                    <BarcodeLookup onUse={(name, calories) => { setAddMealName(name); setAddMealCalories(String(calories)); }} />
+                    <MealPhotoInput value={mealPhoto} onChange={setMealPhoto} />
+                    <RecipeEstimateEditor value={recipeEstimate} onChange={setRecipeEstimate} />
+                    <Button onClick={addMealToPlan} disabled={!addMealName.trim() || !(Number(customCalories) > 0)} className="w-full">
+                      {t.addButton}
                     </Button>
                   </TabsContent>
                 </Tabs>
@@ -456,19 +482,19 @@ export function MealPlanList({ searchFilter = '' }: { searchFilter?: string }) {
         <Dialog open={editOpen} onOpenChange={setEditOpen}>
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>Edit Meal</DialogTitle>
+              <DialogTitle>{t.edit}</DialogTitle>
             </DialogHeader>
             <div className="space-y-4">
               <div>
-                <Label>Name</Label>
+                <Label>{t.nameLabel}</Label>
                 <Input value={editMealName} onChange={e => setEditMealName(e.target.value)} />
               </div>
               <div>
-                <Label>Calories</Label>
+                <Label>{t.calories}</Label>
                 <Input type="number" value={editMealCalories} onChange={e => setEditMealCalories(e.target.value)} />
               </div>
               <div>
-                <Label>Time</Label>
+                <Label>{t.time}</Label>
                 <div className="flex gap-2">
                   <Input 
                     type="time" 
@@ -478,7 +504,7 @@ export function MealPlanList({ searchFilter = '' }: { searchFilter?: string }) {
                   />
                   <Select value={editMealTime} onValueChange={setEditMealTime}>
                     <SelectTrigger className="w-[140px]">
-                      <SelectValue placeholder="Quick select" />
+                    <SelectValue placeholder={t.quickSelect} />
                     </SelectTrigger>
                     <SelectContent>
                       {TIME_SUGGESTIONS.map(time => (
@@ -488,7 +514,7 @@ export function MealPlanList({ searchFilter = '' }: { searchFilter?: string }) {
                   </Select>
                 </div>
               </div>
-              <Button onClick={saveEditMeal} className="w-full">Save Changes</Button>
+              <Button onClick={saveEditMeal} className="w-full">{t.saveChanges}</Button>
             </div>
           </DialogContent>
         </Dialog>
@@ -501,14 +527,14 @@ export function MealPlanList({ searchFilter = '' }: { searchFilter?: string }) {
                 <th className="p-3 text-left font-semibold text-sm bg-gradient-to-r from-primary/5 to-primary/10 border-b border-r w-28">
                   <div className="flex items-center gap-1">
                     <Calendar className="h-4 w-4 text-blue-500" />
-                    Day
+                    {t.day}
                   </div>
                 </th>
                 {CATEGORIES.map(c => (
                   <th key={c} className={`p-3 text-left font-semibold text-sm border-b border-r bg-gradient-to-r ${CATEGORY_COLORS[c]} capitalize`}>
                     <div className="flex items-center gap-2">
                       <span className="mr-1">{CATEGORY_ICONS[c]}</span>
-                      <span>{c}</span>
+                      <span>{categoryLabel(c, language)}</span>
                       <Badge variant="outline" className="ml-1 text-[10px]">
                         {DEFAULT_MEAL_TIMES[c]}
                       </Badge>
@@ -520,7 +546,7 @@ export function MealPlanList({ searchFilter = '' }: { searchFilter?: string }) {
             <tbody>
               <AnimatePresence>
                 {weekDates.map(({ dayName, formattedDate, shortDate, dayOfMonth, isToday }, dayIdx) => {
-                  const dayData = plan.days[dayName] || { breakfast: [], lunch: [], dinner: [], snacks: [] };
+                  const dayData = { breakfast: [], lunch: [], dinner: [], snacks: [], drinks: [], fruits: [], ...planDays[dayName] };
                   return (
                     <motion.tr 
                       key={`${dayName}-${weekOffset}`} 
@@ -534,9 +560,9 @@ export function MealPlanList({ searchFilter = '' }: { searchFilter?: string }) {
                           <span className={`w-2 h-2 rounded-full ${isToday ? 'bg-primary' : 'bg-primary/40'}`} />
                           <div className="flex flex-col">
                             <div className="flex items-center gap-1">
-                              <span>{dayName}</span>
+                              <span>{format(weekDates.find(w => w.dayName === dayName)!.date, 'EEEE', { locale: getDateLocale(language) })}</span>
                               {isToday && (
-                                <Badge variant="default" className="text-[8px] h-4 px-1">Today</Badge>
+                                <Badge variant="default" className="text-[8px] h-4 px-1">{t.todayTag}</Badge>
                               )}
                             </div>
                             <span className="text-[10px] text-muted-foreground">
@@ -564,7 +590,7 @@ export function MealPlanList({ searchFilter = '' }: { searchFilter?: string }) {
                                         {meal.time || DEFAULT_MEAL_TIMES[cat]}
                                       </span>
                                     </div>
-                                    <span className="font-medium truncate block">{meal.name}</span>
+                                    <span className="font-medium truncate block"><T>{meal.name}</T></span>
                                     {meal.calories > 0 && (
                                       <Badge variant="secondary" className="text-[10px] mt-0.5">
                                         {meal.calories} kcal
@@ -622,17 +648,17 @@ export function MealPlanList({ searchFilter = '' }: { searchFilter?: string }) {
           <div className="mt-6 p-4 bg-muted/30 rounded-lg border">
             <h3 className="text-sm font-semibold mb-3 flex items-center gap-2">
               <Clock className="h-4 w-4 text-primary" />
-              Today's Meal Schedule ({format(new Date(), 'MMMM d, yyyy')})
+              {t.todaySchedule} ({format(new Date(), 'MMMM d, yyyy', { locale: getDateLocale(language) })})
             </h3>
             <div className="space-y-2">
               {CATEGORIES.map(cat => {
                 const today = weekDates.find(w => w.isToday)?.dayName || DAYS_OF_WEEK[new Date().getDay() === 0 ? 6 : new Date().getDay() - 1];
-                const todayMeals = plan.days[today]?.[cat] || [];
+                const todayMeals = planDays[today]?.[cat] || [];
                 if (todayMeals.length === 0) return null;
                 
                 return (
                   <div key={cat} className="flex items-center gap-3 text-sm">
-                    <Badge variant="outline" className="w-20 capitalize">{cat}</Badge>
+                    <Badge variant="outline" className="w-20 capitalize">{categoryLabel(cat, language)}</Badge>
                     <div className="flex-1 flex flex-wrap gap-2">
                       {todayMeals.map((meal: MealPlanItem) => (
                         <Badge key={meal.id} variant="secondary" className="flex items-center gap-1">
@@ -672,7 +698,7 @@ export function MealPlanList({ searchFilter = '' }: { searchFilter?: string }) {
   if (filteredPlans.length === 0 && searchFilter) {
     return (
       <div className="text-center py-8">
-        <p className="text-muted-foreground">No meal plans matching "{searchFilter}"</p>
+        <p className="text-muted-foreground">{t.noMatch.replace('{name}', searchFilter)}</p>
       </div>
     );
   }
@@ -687,14 +713,18 @@ export function MealPlanList({ searchFilter = '' }: { searchFilter?: string }) {
                 <motion.span animate={{ rotate: [0, 5, -5, 0] }} transition={{ duration: 3, repeat: Infinity, repeatDelay: 2 }}>
                   <CalendarDays className="h-5 w-5 text-primary" />
                 </motion.span>
-                {p.name}
+                <T>{p.name}</T>
               </CardTitle>
-              {p.description && <p className="text-sm text-muted-foreground">{p.description}</p>}
+              {p.description && <p className="text-sm text-muted-foreground"><T>{p.description}</T></p>}
             </CardHeader>
             <CardContent>
-              <p className="text-xs text-muted-foreground mb-3">Created {new Date(p.created_at).toLocaleDateString()}</p>
+              <p className="text-xs text-muted-foreground mb-3">{t.created} {new Date(p.created_at).toLocaleDateString(language)}</p>
               <div className="flex gap-2">
-                <Button size="sm" onClick={() => setSelectedPlan(p.id)} className="flex-1 bg-gradient-to-r from-primary to-primary/80">
+                <Button size="sm" onClick={() => {
+                  setCalendarDate(p.weekStart || format(startOfWeek(new Date(p.created_at), { weekStartsOn: 1 }), 'yyyy-MM-dd'));
+                  setWeekOffset(0);
+                  setSelectedPlan(p.id);
+                }} className="flex-1 bg-gradient-to-r from-primary to-primary/80">
                   {t.selectPlan}
                 </Button>
                 <Button size="sm" variant="destructive" onClick={() => deletePlan(p.id)} className="opacity-70 group-hover:opacity-100 transition-opacity">

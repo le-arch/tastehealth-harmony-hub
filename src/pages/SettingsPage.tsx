@@ -13,20 +13,23 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useTheme } from "../contexts/ThemeContext";
 import { SettingsIcon, MessageSquare, Apple, Star, Volume2 } from "lucide-react";
-import { useLanguage } from "@/contexts/LanguageContext";
 import { getLS, setLS, LS_KEYS } from "@/utils/localStorage";
 import { toast } from "sonner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useEffect } from "react";
 import { isSoundEnabled, setSoundEnabled, playNotificationSound } from "@/utils/sounds";
+import HealthConnectSettings from '@/features/health-connect/HealthConnectSettings';
+import RecordTransferCard from '@/features/record-transfer/RecordTransferCard';
+import OfflineSyncCard from '@/features/offline-sync/OfflineSyncCard';
+import CloudSyncCard from '@/features/cloud-sync/CloudSyncCard';
+import LanguageToggle from "@/components/LanguageToggle";
 
 interface SettingsData { notifications: boolean; emailNotifications: boolean; useMetric: boolean; }
-interface NutritionPrefs { dietType: string; allergies: string; calorieGoal: string; proteinGoal: string; carbsGoal: string; fatsGoal: string; mealFrequency: string; }
+interface NutritionPrefs { preferredFoods?: string; excludedFoods?: string; dietType: string; allergies: string; calorieGoal: string; proteinGoal: string; carbsGoal: string; fatsGoal: string; mealFrequency: string; }
 interface FeedbackItem { id: string; date: string; rating: number; category: string; message: string; }
 
 const SettingsPage: React.FC = () => {
   const { theme, toggleTheme } = useTheme();
-  const { language, setLanguage } = useLanguage();
   const saved = getLS<SettingsData>(LS_KEYS.SETTINGS, { notifications: true, emailNotifications: true, useMetric: true });
   const [notifications, setNotifications] = useState(saved.notifications);
   const [emailNotifications, setEmailNotifications] = useState(saved.emailNotifications);
@@ -119,10 +122,14 @@ const SettingsPage: React.FC = () => {
                 <Separator />
                 <div className="flex items-center justify-between">
                   <Label className="font-medium">Language</Label>
-                  <Select value={language} onValueChange={setLanguage}><SelectTrigger className="w-[180px]"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="en">English</SelectItem><SelectItem value="fr">French</SelectItem></SelectContent></Select>
+                  <LanguageToggle />
                 </div>
               </CardContent>
             </Card>
+            <div className="mt-6"><HealthConnectSettings /></div>
+            <div className="mt-6"><RecordTransferCard /></div>
+            <div className="mt-6"><OfflineSyncCard /></div>
+            <div className="mt-6"><CloudSyncCard /></div>
           </TabsContent>
 
           <TabsContent value="nutrition">
@@ -131,6 +138,8 @@ const SettingsPage: React.FC = () => {
               <CardContent className="space-y-6">
                 <div><Label>Diet Type</Label><Select value={nutritionPrefs.dietType} onValueChange={v => setNutritionPrefs({...nutritionPrefs, dietType: v})}><SelectTrigger className="mt-1"><SelectValue /></SelectTrigger><SelectContent>{['balanced','keto','vegan','vegetarian','paleo','mediterranean'].map(d => <SelectItem key={d} value={d} className="capitalize">{d}</SelectItem>)}</SelectContent></Select></div>
                 <div><Label>Allergies / Restrictions</Label><Input className="mt-1" placeholder="e.g. gluten, dairy, nuts" value={nutritionPrefs.allergies} onChange={e => setNutritionPrefs({...nutritionPrefs, allergies: e.target.value})} /></div>
+                <div><Label>Preferred foods</Label><Input className="mt-1" placeholder="e.g. plantain, beans" value={nutritionPrefs.preferredFoods || ''} onChange={e => setNutritionPrefs({...nutritionPrefs, preferredFoods: e.target.value})} /></div>
+                <div><Label>Foods to exclude</Label><Input className="mt-1" placeholder="e.g. okra, mushrooms" value={nutritionPrefs.excludedFoods || ''} onChange={e => setNutritionPrefs({...nutritionPrefs, excludedFoods: e.target.value})} /></div>
                 <Separator />
                 <h3 className="font-semibold">Daily Goals</h3>
                 <div className="grid grid-cols-2 gap-4">

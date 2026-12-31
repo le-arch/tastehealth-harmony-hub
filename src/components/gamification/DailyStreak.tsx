@@ -3,7 +3,6 @@ import { motion } from "framer-motion";
 import { Card, CardContent, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Flame, Check } from "lucide-react";
-import { useLanguage } from "@/contexts/LanguageContext";
 import { toast } from "sonner";
 import { getLS, setLS, LS_KEYS, PointsTransaction } from "@/utils/localStorage";
 import Confetti from "@/components/Confetti";
@@ -17,11 +16,8 @@ const DailyStreak = ({ updateStreak }: DailyStreakProps) => {
   const [streak, setStreak] = useState(getLS<number>(LS_KEYS.STREAK, 0));
   const [checkedIn, setCheckedIn] = useState(savedDate === today);
   const [showConfetti, setShowConfetti] = useState(false);
-  const { language } = useLanguage();
 
-  const t = language === 'fr' 
-    ? { dailyStreak: "Série Quotidienne", days: "jours", checkIn: "Présence Quotidienne", checkedIn: "Présent" }
-    : { dailyStreak: "Daily Streak", days: "days", checkIn: "Daily Check-in", checkedIn: "Checked In" };
+  const t = { dailyStreak: "Daily Streak", days: "days", checkIn: "Daily Check-in", checkedIn: "Checked In" };
 
   const handleCheckIn = async () => {
     if (checkedIn) return;

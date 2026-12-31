@@ -15,13 +15,18 @@ import { Badge } from '@/components/ui/badge';
 import { Calendar as CalendarComponent } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { format } from 'date-fns';
+import type { Locale } from 'date-fns';
+import { getDateLocale } from '@/i18n/dateLocale';
 import { cn } from '@/lib/utils';
+import RecipeEstimateEditor, { EMPTY_RECIPE } from '@/features/nutrition-intelligence/RecipeEstimateEditor';
+import type { RecipeEstimate } from '@/features/nutrition-intelligence/estimate';
+import { addSavedRecipeToMealDatabase, isRecipeInCustomMealDatabase, removeSavedRecipeFromMealDatabase } from '@/utils/customMealDatabase';
 
 interface JournalEntry { id: string; date: string; title: string; content: string; mood: string; meals: string[]; createdAt: Date; updatedAt: Date; }
-interface CustomRecipe { id: string; name: string; ingredients: string; method: string; category: string; date: string; imageUrl?: string; }
+interface CustomRecipe { id: string; name: string; ingredients: string; method: string; category: string; date: string; imageUrl?: string; recipeEstimate?: RecipeEstimate; }
 
 // Animated Date Picker Component
-const AnimatedDatePicker = ({ value, onChange, label = "Date" }: { value: string; onChange: (date: string) => void; label?: string }) => {
+const AnimatedDatePicker = ({ value, onChange, label = "Date", locale }: { value: string; onChange: (date: string) => void; label?: string; locale?: Locale }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [month, setMonth] = useState<Date>(value ? new Date(value) : new Date());
   
@@ -94,7 +99,7 @@ const AnimatedDatePicker = ({ value, onChange, label = "Date" }: { value: string
               <Calendar className="mr-2 h-4 w-4 relative z-10 group-hover:text-primary transition-colors" />
               
               <span className="relative z-10">
-                {value ? format(new Date(value), 'PPP') : <span>Select a date</span>}
+                {value ? format(new Date(value), 'PPP', { locale }) : <span>{'Select a date'}</span>}
               </span>
 
               {/* Decorative dot for today */}
@@ -140,6 +145,7 @@ const AnimatedDatePicker = ({ value, onChange, label = "Date" }: { value: string
                   }}
                   month={month}
                   onMonthChange={setMonth}
+                  locale={locale}
                   initialFocus
 
 
@@ -185,7 +191,7 @@ const AnimatedDatePicker = ({ value, onChange, label = "Date" }: { value: string
                       }}
                       className="text-xs"
                     >
-                      Today
+                      {'Today'}
                     </Button>
                   </motion.div>
                   
@@ -199,7 +205,7 @@ const AnimatedDatePicker = ({ value, onChange, label = "Date" }: { value: string
                       onClick={() => setIsOpen(false)}
                       className="text-xs"
                     >
-                      Close
+                      {'Close'}
                     </Button>
                   </motion.div>
                 </motion.div>
@@ -220,7 +226,8 @@ const DailyJournalPage = () => {
   const [formData, setFormData] = useState({ date: new Date().toISOString().split('T')[0], title: '', content: '', mood: 'great', meals: [] as string[] });
   const [activeTab, setActiveTab] = useState('journal');
   const [recipes, setRecipes] = useState<CustomRecipe[]>(() => { try { return JSON.parse(localStorage.getItem('th_custom_recipes') || '[]'); } catch { return []; } });
-  const [recipeForm, setRecipeForm] = useState({ name: '', ingredients: '', method: '', category: 'breakfast', imageUrl: '' });
+  const [, setMealDatabaseVersion] = useState(0);
+  const [recipeForm, setRecipeForm] = useState<{ name: string; ingredients: string; method: string; category: string; imageUrl: string; recipeEstimate?: RecipeEstimate }>({ name: '', ingredients: '', method: '', category: 'breakfast', imageUrl: '' });
   const [editingRecipe, setEditingRecipe] = useState<string | null>(null);
   const [mealGallery, setMealGallery] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem('th_meal_gallery') || '[]'); } catch { return []; } });
   const recipeFileRef = useRef<HTMLInputElement>(null);
@@ -228,12 +235,24 @@ const DailyJournalPage = () => {
   const { language } = useLanguage();
   const { addNotification } = useNotifications();
 
+  const t = {
+    journalTitle: 'Daily Journal', journalSubtitle: 'Track your nutrition journey and wellness', journal: 'Journal', recipes: 'My Recipes', gallery: 'Meal Gallery',
+    editEntry: 'Edit Entry', newEntry: 'New Entry', cancel: 'Cancel', date: 'Date', chooseDate: 'Select a date', mood: 'Mood', title: 'Title', entryTitle: 'Entry title…', content: 'Content',
+    writeThoughts: 'Write your thoughts… Use the toolbar for formatting. Upload images from your device.', save: 'Save', searchEntries: 'Search entries', noEntries: 'No entries found', today: 'Today', close: 'Close',
+    addRecipe: 'Add Recipe', editRecipe: 'Edit Recipe', name: 'Name', recipeName: 'Recipe name…', category: 'Category', image: 'Recipe Image', uploadDevice: 'Upload from Device', ingredients: 'Ingredients', delete: 'Delete',
+    ingredientHint: 'Use bullets (- ) or numbered list (1. ) for ingredients…', method: 'Method', methodHint: 'Use numbered list (1. ) for steps…', update: 'Update', saveRecipe: 'Save Recipe',
+    myRecipes: 'My Recipes', noRecipes: 'No recipes yet.', addToDatabase: 'Add to Meal Database', inDatabase: 'Added to Meal Database', recipeDeleted: 'Recipe deleted',
+    photoGallery: 'Meal Photo Gallery', uploadPhotos: 'Upload Photos', noPhotos: 'No photos yet. Upload your meal photos!', photoRemoved: 'Photo removed',
+    great: 'Great', good: 'Good', neutral: 'Neutral', bad: 'Bad', terrible: 'Terrible', pleaseFill: 'Please fill in title and content', entrySaved: 'Entry saved!', entryDeleted: 'Entry deleted!',
+    journalCreated: 'Journal Entry Created', photosAdded: 'Photos added to gallery!', enterRecipe: 'Enter a recipe name', recipeUpdated: 'Recipe updated!', recipeSaved: 'Recipe saved!',
+  };
+
   const moodOptions = [
-    { value: 'great', label: 'Great', emoji: '😄' },
-    { value: 'good', label: 'Good', emoji: '😊' },
-    { value: 'neutral', label: 'Neutral', emoji: '😐' },
-    { value: 'bad', label: 'Bad', emoji: '😔' },
-    { value: 'terrible', label: 'Terrible', emoji: '😢' },
+    { value: 'great', label: t.great, emoji: '😄' },
+    { value: 'good', label: t.good, emoji: '😊' },
+    { value: 'neutral', label: t.neutral, emoji: '😐' },
+    { value: 'bad', label: t.bad, emoji: '😔' },
+    { value: 'terrible', label: t.terrible, emoji: '😢' },
   ];
 
   useEffect(() => {
@@ -242,16 +261,16 @@ const DailyJournalPage = () => {
   }, []);
 
   const saveEntry = () => {
-    if (!formData.title.trim() || !formData.content.trim()) { toast.error('Please fill in title and content'); return; }
+    if (!formData.title.trim() || !formData.content.trim()) { toast.error(t.pleaseFill); return; }
     if (selectedEntry && isEditing) {
       const updated = entries.map(e => e.id === selectedEntry.id ? { ...e, ...formData, updatedAt: new Date() } : e);
       setEntries(updated); localStorage.setItem('th_journal_entries', JSON.stringify(updated));
     } else {
       const newEntry: JournalEntry = { id: crypto.randomUUID(), ...formData, createdAt: new Date(), updatedAt: new Date() };
       const updated = [newEntry, ...entries]; setEntries(updated); localStorage.setItem('th_journal_entries', JSON.stringify(updated));
-      addNotification({ title: 'Journal Entry Created', message: `"${formData.title}"`, type: 'info' });
+      addNotification({ title: t.journalCreated, message: `"${formData.title}"`, type: 'info' });
     }
-    toast.success('Entry saved!');
+    toast.success(t.entrySaved);
     setFormData({ date: new Date().toISOString().split('T')[0], title: '', content: '', mood: 'great', meals: [] });
     setSelectedEntry(null); setIsEditing(false);
   };
@@ -259,18 +278,30 @@ const DailyJournalPage = () => {
   const deleteEntry = (id: string) => {
     const updated = entries.filter(e => e.id !== id); setEntries(updated); localStorage.setItem('th_journal_entries', JSON.stringify(updated));
     if (selectedEntry?.id === id) { setSelectedEntry(null); setIsEditing(false); }
-    toast.success('Entry deleted!');
+    toast.success(t.entryDeleted);
   };
 
   const editEntry = (entry: JournalEntry) => { setSelectedEntry(entry); setFormData({ date: entry.date, title: entry.title, content: entry.content, mood: entry.mood, meals: entry.meals }); setIsEditing(true); };
   const filteredEntries = entries.filter(e => e.title.toLowerCase().includes(searchTerm.toLowerCase()) || e.content.toLowerCase().includes(searchTerm.toLowerCase()));
 
-  const handleRecipeImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleRecipeImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file || !file.type.startsWith('image/')) return;
-    const reader = new FileReader();
-    reader.onload = (ev) => { setRecipeForm({ ...recipeForm, imageUrl: ev.target?.result as string }); };
-    reader.readAsDataURL(file);
+    try {
+      const bitmap = await createImageBitmap(file);
+      const scale = Math.min(1, 1400 / Math.max(bitmap.width, bitmap.height));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(bitmap.width * scale);
+      canvas.height = Math.round(bitmap.height * scale);
+      canvas.getContext('2d')?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      bitmap.close();
+      setRecipeForm(prev => ({ ...prev, imageUrl: canvas.toDataURL('image/jpeg', 0.82) }));
+    } catch {
+      const reader = new FileReader();
+      reader.onload = ev => setRecipeForm(prev => ({ ...prev, imageUrl: ev.target?.result as string }));
+      reader.onerror = () => toast.error('Could not load this image.');
+      reader.readAsDataURL(file);
+    }
     e.target.value = '';
   };
 
@@ -291,11 +322,11 @@ const DailyJournalPage = () => {
       reader.readAsDataURL(file);
     });
     e.target.value = '';
-    toast.success('Photos added to gallery!');
+    toast.success(t.photosAdded);
   };
 
   const saveRecipe = () => {
-    if (!recipeForm.name.trim()) { toast.error('Enter a recipe name'); return; }
+    if (!recipeForm.name.trim()) { toast.error(t.enterRecipe); return; }
     let updated: CustomRecipe[];
     if (editingRecipe) {
       updated = recipes.map(r => r.id === editingRecipe ? { ...r, ...recipeForm, date: r.date } : r);
@@ -305,13 +336,16 @@ const DailyJournalPage = () => {
       updated = [r, ...recipes];
     }
     setRecipes(updated); localStorage.setItem('th_custom_recipes', JSON.stringify(updated));
+    if (editingRecipe && isRecipeInCustomMealDatabase(editingRecipe)) {
+      addSavedRecipeToMealDatabase({ id: editingRecipe, ...recipeForm });
+    }
     setRecipeForm({ name: '', ingredients: '', method: '', category: 'breakfast', imageUrl: '' });
-    toast.success(editingRecipe ? 'Recipe updated!' : 'Recipe saved!');
+    toast.success(editingRecipe ? t.recipeUpdated : t.recipeSaved);
   };
 
   const editRecipe = (r: CustomRecipe) => {
     setEditingRecipe(r.id);
-    setRecipeForm({ name: r.name, ingredients: r.ingredients, method: r.method, category: r.category, imageUrl: r.imageUrl || '' });
+    setRecipeForm({ name: r.name, ingredients: r.ingredients, method: r.method, category: r.category, imageUrl: r.imageUrl || '', recipeEstimate: r.recipeEstimate });
   };
 
   const renderMarkdownPreview = (text: string) => {
@@ -389,16 +423,16 @@ const DailyJournalPage = () => {
             <motion.span animate={{ rotate: [0, -10, 10, 0] }} transition={{ duration: 2, repeat: Infinity, repeatDelay: 3 }}>
               <Bookmark className="h-7 w-7 text-red-500 fill-red-300" />
             </motion.span>
-            Daily Journal
+            {t.journalTitle}
           </h1>
-          <p className="text-muted-foreground text-sm">Track your nutrition journey and wellness</p>
+          <p className="text-muted-foreground text-sm">{t.journalSubtitle}</p>
         </motion.div>
 
         <Tabs value={activeTab} onValueChange={setActiveTab}>
           <ScrollableTabsList className="mb-6">
-            <TabsTrigger value="journal"><Bookmark className="h-4 w-4 mr-1 inline text-amber-500 fill-amber-300" />Journal</TabsTrigger>
-            <TabsTrigger value="recipes"><ChefHat className="h-4 w-4 mr-1 inline text-orange-500 fill-orange-300" />My Recipes</TabsTrigger>
-            <TabsTrigger value="gallery"><ImageIcon className="h-4 w-4 mr-1 inline text-blue-500 fill-blue-200" />Meal Gallery</TabsTrigger>
+            <TabsTrigger value="journal"><Bookmark className="h-4 w-4 mr-1 inline text-amber-500 fill-amber-300" />{t.journal}</TabsTrigger>
+            <TabsTrigger value="recipes"><ChefHat className="h-4 w-4 mr-1 inline text-orange-500 fill-orange-300" />{t.recipes}</TabsTrigger>
+            <TabsTrigger value="gallery"><ImageIcon className="h-4 w-4 mr-1 inline text-blue-500 fill-blue-200" />{t.gallery}</TabsTrigger>
           </ScrollableTabsList>
 
           <TabsContent value="journal">
@@ -408,8 +442,8 @@ const DailyJournalPage = () => {
                   <CardHeader>
                     <CardTitle className="flex items-center gap-2">
                       <Edit3 className="h-5 w-5 text-primary" />
-                      {isEditing ? 'Edit Entry' : 'New Entry'}
-                      {isEditing && <Button variant="ghost" size="sm" onClick={() => { setSelectedEntry(null); setIsEditing(false); setFormData({ date: new Date().toISOString().split('T')[0], title: '', content: '', mood: 'great', meals: [] }); }} className="ml-2 text-xs">Cancel</Button>}
+                      {isEditing ? t.editEntry : t.newEntry}
+                      {isEditing && <Button variant="ghost" size="sm" onClick={() => { setSelectedEntry(null); setIsEditing(false); setFormData({ date: new Date().toISOString().split('T')[0], title: '', content: '', mood: 'great', meals: [] }); }} className="ml-2 text-xs">{t.cancel}</Button>}
                     </CardTitle>
                   </CardHeader>
                   <CardContent className="space-y-4">
@@ -417,11 +451,12 @@ const DailyJournalPage = () => {
                     <AnimatedDatePicker 
                       value={formData.date} 
                       onChange={(date) => setFormData({ ...formData, date })}
-                      label="Date"
+                      label={t.date}
+                      locale={getDateLocale(language)}
                     />
                     
                     <div>
-                      <label className="text-sm font-medium">Mood</label>
+                      <label className="text-sm font-medium">{t.mood}</label>
                       <div className="grid grid-cols-5 gap-2 mt-2">
                         {moodOptions.map(m => (
                           <motion.button key={m.value} whileHover={{ scale: 1.15 }} whileTap={{ scale: 0.95 }}
@@ -431,21 +466,21 @@ const DailyJournalPage = () => {
                         ))}
                       </div>
                     </div>
-                    <div><label className="text-sm font-medium">Title</label><Input placeholder="Entry title..." value={formData.title} onChange={e => setFormData({ ...formData, title: e.target.value })} className="mt-1" /></div>
+                    <div><label className="text-sm font-medium">{t.title}</label><Input placeholder={t.entryTitle} value={formData.title} onChange={e => setFormData({ ...formData, title: e.target.value })} className="mt-1" /></div>
                     <div>
-                      <label className="text-sm font-medium">Content</label>
+                      <label className="text-sm font-medium">{t.content}</label>
                       <div className="mt-1">
-                        <RichTextEditor value={formData.content} onChange={(v) => setFormData({ ...formData, content: v })} placeholder="Write your thoughts... Use the toolbar for formatting! Upload images from device." />
+                        <RichTextEditor value={formData.content} onChange={(v) => setFormData({ ...formData, content: v })} placeholder={t.writeThoughts} />
                       </div>
                     </div>
-                    <Button onClick={saveEntry} className="w-full bg-gradient-to-r from-primary to-primary/80"><Plus className="h-4 w-4 mr-2" />Save</Button>
+                    <Button onClick={saveEntry} className="w-full bg-gradient-to-r from-primary to-primary/80"><Plus className="h-4 w-4 mr-2" />{t.save}</Button>
                   </CardContent>
                 </Card>
               </motion.div>
               <div>
-                <div className="mb-4 relative"><Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input placeholder="Search entries" value={searchTerm} onChange={e => setSearchTerm(e.target.value)} className="pl-10" /></div>
+                <div className="mb-4 relative"><Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input placeholder={t.searchEntries} value={searchTerm} onChange={e => setSearchTerm(e.target.value)} className="pl-10" /></div>
                 {filteredEntries.length === 0 ? (
-                  <Card><CardContent className="flex items-center justify-center h-40"><div className="text-center"><Bookmark className="h-12 w-12 text-muted-foreground mx-auto mb-2 opacity-50" /><p className="text-muted-foreground">No entries found</p></div></CardContent></Card>
+                  <Card><CardContent className="flex items-center justify-center h-40"><div className="text-center"><Bookmark className="h-12 w-12 text-muted-foreground mx-auto mb-2 opacity-50" /><p className="text-muted-foreground">{t.noEntries}</p></div></CardContent></Card>
                 ) : (
                   <AnimatePresence>
                     <div className="space-y-3">
@@ -454,12 +489,12 @@ const DailyJournalPage = () => {
                           <Card className={`cursor-pointer hover:shadow-lg transition-all ${selectedEntry?.id === entry.id ? 'ring-2 ring-primary shadow-lg' : 'hover:border-primary/30'}`} onClick={() => editEntry(entry)}>
                             <CardContent className="p-4">
                               <div className="flex items-start justify-between mb-1">
-                                <div className="flex items-center gap-2"><span className="text-xl">{moodOptions.find(m => m.value === entry.mood)?.emoji}</span><h3 className="font-semibold">{entry.title}</h3></div>
+                                <div className="flex items-center gap-2"><span className="text-xl">{moodOptions.find(m => m.value === entry.mood)?.emoji}</span><h3 data-no-translate className="font-semibold">{entry.title}</h3></div>
                                 <Button variant="outline" size="sm" onClick={e => { e.stopPropagation(); deleteEntry(entry.id); }} className="text-destructive hover:bg-destructive/10"><Trash2 className="h-3 w-3" /></Button>
                               </div>
-                              <p className="text-xs text-muted-foreground flex items-center gap-1 mb-2"><Calendar className="h-3 w-3" />{new Date(entry.date).toLocaleDateString()}</p>
+                              <p className="text-xs text-muted-foreground flex items-center gap-1 mb-2"><Calendar className="h-3 w-3" />{new Date(entry.date).toLocaleDateString(language)}</p>
                               <div className="rounded-md border bg-muted/30 p-3 max-h-64 overflow-hidden relative">
-                                <div className="space-y-1 prose-sm">{renderMarkdownPreview(entry.content)}</div>
+                                <div data-no-translate className="space-y-1 prose-sm">{renderMarkdownPreview(entry.content)}</div>
                                 <div className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-muted/60 to-transparent" />
                               </div>
                             </CardContent>
@@ -478,35 +513,36 @@ const DailyJournalPage = () => {
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }}>
                 <Card className="border-orange-200 dark:border-orange-800/30 shadow-lg">
-                  <CardHeader><CardTitle className="flex items-center gap-2"><ChefHat className="h-5 w-5 text-orange-500" />{editingRecipe ? 'Edit Recipe' : 'Add Recipe'}</CardTitle></CardHeader>
+                  <CardHeader><CardTitle className="flex items-center gap-2"><ChefHat className="h-5 w-5 text-orange-500" />{editingRecipe ? t.editRecipe : t.addRecipe}</CardTitle></CardHeader>
                   <CardContent className="space-y-4">
-                    <div><label className="text-sm font-medium">Name</label><Input value={recipeForm.name} onChange={e => setRecipeForm({ ...recipeForm, name: e.target.value })} placeholder="Recipe name..." className="mt-1" /></div>
-                    <div><label className="text-sm font-medium">Category</label><select value={recipeForm.category} onChange={e => setRecipeForm({ ...recipeForm, category: e.target.value })} className="w-full mt-1 px-3 py-2 border border-input rounded-md text-sm bg-background">{['breakfast','lunch','dinner','snacks','drinks'].map(c => <option key={c} value={c}>{c}</option>)}</select></div>
+                    <div><label className="text-sm font-medium">{t.name}</label><Input value={recipeForm.name} onChange={e => setRecipeForm({ ...recipeForm, name: e.target.value })} placeholder={t.recipeName} className="mt-1" /></div>
+                    <div><label className="text-sm font-medium">{t.category}</label><select value={recipeForm.category} onChange={e => setRecipeForm({ ...recipeForm, category: e.target.value })} className="w-full mt-1 px-3 py-2 border border-input rounded-md text-sm bg-background">{['breakfast','lunch','dinner','snacks','drinks','fruits'].map(c => <option key={c} value={c}>{c}</option>)}</select></div>
                     <div>
-                      <label className="text-sm font-medium flex items-center gap-2"><Upload className="h-4 w-4 text-blue-500" />Recipe Image</label>
+                      <label className="text-sm font-medium flex items-center gap-2"><Upload className="h-4 w-4 text-blue-500" />{t.image}</label>
                       <Button variant="outline" size="sm" className="w-full mt-1" onClick={() => recipeFileRef.current?.click()}>
-                        <Upload className="h-4 w-4 mr-2" />Upload from Device
+                        <Upload className="h-4 w-4 mr-2" />{t.uploadDevice}
                       </Button>
-                      {recipeForm.imageUrl && <img src={recipeForm.imageUrl} alt="Preview" className="mt-2 rounded-lg max-h-32 object-cover w-full" />}
+                      {recipeForm.imageUrl && <img src={recipeForm.imageUrl} alt={'Recipe preview'} className="mt-2 rounded-lg max-h-32 object-cover w-full" />}
                     </div>
                     <div>
-                      <label className="text-sm font-medium">Ingredients</label>
-                      <RichTextEditor value={recipeForm.ingredients} onChange={v => setRecipeForm({ ...recipeForm, ingredients: v })} placeholder="Use bullets (- ) or numbered list (1. ) for ingredients..." minRows={4} />
+                      <label className="text-sm font-medium">{t.ingredients}</label>
+                      <RichTextEditor value={recipeForm.ingredients} onChange={v => setRecipeForm({ ...recipeForm, ingredients: v })} placeholder={t.ingredientHint} minRows={4} />
                     </div>
                     <div>
-                      <label className="text-sm font-medium">Method</label>
-                      <RichTextEditor value={recipeForm.method} onChange={v => setRecipeForm({ ...recipeForm, method: v })} placeholder="Use numbered list (1. ) for steps, **bold** for emphasis..." minRows={4} />
+                      <label className="text-sm font-medium">{t.method}</label>
+                      <RichTextEditor value={recipeForm.method} onChange={v => setRecipeForm({ ...recipeForm, method: v })} placeholder={t.methodHint} minRows={4} />
                     </div>
+                    <RecipeEstimateEditor value={recipeForm.recipeEstimate || EMPTY_RECIPE} onChange={recipeEstimate => setRecipeForm({ ...recipeForm, recipeEstimate })} />
                     <div className="flex gap-2">
-                      {editingRecipe && <Button variant="outline" onClick={() => { setEditingRecipe(null); setRecipeForm({ name: '', ingredients: '', method: '', category: 'breakfast', imageUrl: '' }); }} className="flex-1">Cancel</Button>}
-                      <Button onClick={saveRecipe} className="flex-1 bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white"><Plus className="h-4 w-4 mr-2" />{editingRecipe ? 'Update' : 'Save'} Recipe</Button>
+                      {editingRecipe && <Button variant="outline" onClick={() => { setEditingRecipe(null); setRecipeForm({ name: '', ingredients: '', method: '', category: 'breakfast', imageUrl: '' }); }} className="flex-1">{t.cancel}</Button>}
+                      <Button onClick={saveRecipe} className="flex-1 bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white"><Plus className="h-4 w-4 mr-2" />{editingRecipe ? t.update : t.saveRecipe}</Button>
                     </div>
                   </CardContent>
                 </Card>
               </motion.div>
               <div className="space-y-3">
-                <h3 className="font-semibold text-lg">My Recipes ({recipes.length})</h3>
-                {recipes.length === 0 ? <p className="text-muted-foreground text-sm">No recipes yet.</p> :
+                <h3 className="font-semibold text-lg">{t.myRecipes} ({recipes.length})</h3>
+                {recipes.length === 0 ? <p className="text-muted-foreground text-sm">{t.noRecipes}</p> :
                   <AnimatePresence>
                     {recipes.map((r, idx) => (
                       <motion.div key={r.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: idx * 0.05 }}>
@@ -517,14 +553,17 @@ const DailyJournalPage = () => {
                               <h4 className="font-medium">{r.name}</h4>
                               <Badge variant="outline" className="text-xs capitalize">{r.category}</Badge>
                             </div>
-                            {r.ingredients && <div className="mb-2"><p className="text-xs font-medium text-muted-foreground mb-1">Ingredients:</p><div className="text-xs">{renderMarkdownPreview(r.ingredients)}</div></div>}
-                            {r.method && <div><p className="text-xs font-medium text-muted-foreground mb-1">Method:</p><div className="text-xs">{renderMarkdownPreview(r.method)}</div></div>}
+                            {r.ingredients && <div className="mb-2"><p className="text-xs font-medium text-muted-foreground mb-1">{t.ingredients}:</p><div className="text-xs">{renderMarkdownPreview(r.ingredients)}</div></div>}
+                            {r.method && <div><p className="text-xs font-medium text-muted-foreground mb-1">{t.method}:</p><div className="text-xs">{renderMarkdownPreview(r.method)}</div></div>}
                             <div className="flex gap-2 mt-3">
-                              <Button variant="outline" size="sm" onClick={() => editRecipe(r)} className="text-primary"><Edit3 className="h-3 w-3 mr-1" />Edit</Button>
+                              <Button variant="outline" size="sm" onClick={() => editRecipe(r)} className="text-primary"><Edit3 className="h-3 w-3 mr-1" />{t.editRecipe}</Button>
+                              {isRecipeInCustomMealDatabase(r.id) ? <Badge variant="secondary">{t.inDatabase}</Badge> : <Button size="sm" onClick={() => { addSavedRecipeToMealDatabase(r); setMealDatabaseVersion(v => v + 1); toast.success('Recipe added to the meal database.'); }}><Plus className="h-3 w-3 mr-1" />{t.addToDatabase}</Button>}
                               <Button variant="ghost" size="sm" className="text-destructive" onClick={() => {
                                 const updated = recipes.filter(x => x.id !== r.id); setRecipes(updated);
-                                localStorage.setItem('th_custom_recipes', JSON.stringify(updated)); toast.success('Recipe deleted');
-                              }}><Trash2 className="h-3 w-3 mr-1" />Delete</Button>
+                                localStorage.setItem('th_custom_recipes', JSON.stringify(updated));
+                                removeSavedRecipeFromMealDatabase(r.id);
+                                toast.success(t.recipeDeleted);
+                              }}><Trash2 className="h-3 w-3 mr-1" />{t.delete}</Button>
                             </div>
                           </CardContent>
                         </Card>
@@ -540,20 +579,20 @@ const DailyJournalPage = () => {
             <input type="file" ref={galleryFileRef} onChange={handleGalleryUpload} accept="image/*" multiple className="hidden" />
             <div className="space-y-4">
               <div className="flex items-center justify-between">
-                <h3 className="text-lg font-semibold flex items-center gap-2"><ImageIcon className="h-5 w-5 text-blue-500" />Meal Photo Gallery</h3>
+                <h3 className="text-lg font-semibold flex items-center gap-2"><ImageIcon className="h-5 w-5 text-blue-500" />{t.photoGallery}</h3>
                 <Button onClick={() => galleryFileRef.current?.click()} className="bg-gradient-to-r from-blue-500 to-cyan-500 text-white">
-                  <Upload className="h-4 w-4 mr-2" />Upload Photos
+                  <Upload className="h-4 w-4 mr-2" />{t.uploadPhotos}
                 </Button>
               </div>
               {mealGallery.length === 0 ? (
-                <Card><CardContent className="flex items-center justify-center h-40"><div className="text-center"><ImageIcon className="h-12 w-12 text-muted-foreground mx-auto mb-2 opacity-50" /><p className="text-muted-foreground">No photos yet. Upload your meal photos!</p></div></CardContent></Card>
+                <Card><CardContent className="flex items-center justify-center h-40"><div className="text-center"><ImageIcon className="h-12 w-12 text-muted-foreground mx-auto mb-2 opacity-50" /><p className="text-muted-foreground">{t.noPhotos}</p></div></CardContent></Card>
               ) : (
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
                   {mealGallery.map((img, idx) => (
                     <motion.div key={idx} initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: idx * 0.05 }} className="relative group">
                       <img src={img} alt={`Meal ${idx + 1}`} className="w-full h-40 object-cover rounded-lg shadow-sm" />
                       <Button variant="destructive" size="sm" className="absolute top-1 right-1 h-6 w-6 p-0 opacity-0 group-hover:opacity-100 transition-opacity"
-                        onClick={() => { const updated = mealGallery.filter((_, i) => i !== idx); setMealGallery(updated); localStorage.setItem('th_meal_gallery', JSON.stringify(updated)); toast.success('Photo removed'); }}>
+                        onClick={() => { const updated = mealGallery.filter((_, i) => i !== idx); setMealGallery(updated); localStorage.setItem('th_meal_gallery', JSON.stringify(updated)); toast.success(t.photoRemoved); }}>
                         <Trash2 className="h-3 w-3" />
                       </Button>
                     </motion.div>

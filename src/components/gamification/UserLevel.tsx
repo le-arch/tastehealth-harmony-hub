@@ -23,9 +23,7 @@ const UserLevel = ({ level, points, pointsForNextLevel }: UserLevelProps) => {
   const [animate, setAnimate] = useState(false)
   const { language } = useLanguage()
 
-  const t = language === 'fr'
-    ? { yourLevel: "Votre Niveau", pointsToNextLevel: "points pour le niveau suivant" }
-    : { yourLevel: "Your Level", pointsToNextLevel: "points to next level" };
+  const t = { yourLevel: "Your Level", pointsToNextLevel: "points to next level" };
 
   useEffect(() => {
     setAnimate(true)

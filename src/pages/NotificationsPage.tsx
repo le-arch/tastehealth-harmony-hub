@@ -4,31 +4,14 @@ import PageLayout from "@/components/PageLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { useLanguage } from "@/contexts/LanguageContext";
 import { useNotifications } from "@/contexts/NotificationContext";
 import { Bell, Trash2, CheckCheck, Clock } from "lucide-react";
 
 const NotificationsPage = () => {
-  const { language } = useLanguage();
   const { notifications, markAsRead, markAllAsRead, deleteNotification, clearNotifications } = useNotifications();
   const [filter, setFilter] = useState<'all' | 'unread'>('all');
 
-  const t = language === 'fr'
-    ? {
-      title: "Notifications",
-      subTitle: "Gérez vos notifications",
-      noNotifications: "Aucune notification",
-      markAllAsRead: "Marquer tout comme lu",
-      clearAll: "Effacer tout",
-      unread: "Non lu",
-      all: "Tous",
-      water: "Rappel d'eau",
-      achievement: "Réussite",
-      meal: "Repas",
-      reminder: "Rappel",
-      info: "Info"
-    }
-    : {
+  const t = {
       title: "Notifications",
       subTitle: "Manage your notifications",
       noNotifications: "No notifications",

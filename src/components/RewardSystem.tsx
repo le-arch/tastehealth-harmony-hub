@@ -2,7 +2,6 @@ import React, { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Trophy, Gift, Star, Zap, Crown, Check, Heart, Sparkles, Gem, Medal } from "lucide-react";
-import { useLanguage } from "@/contexts/LanguageContext";
 import { toast } from "sonner";
 import { getLS, setLS, LS_KEYS, Reward, CalorieEntry, HydrationEntry, MealPlan, Challenge, PointsTransaction } from "@/utils/localStorage";
 import Confetti from "@/components/Confetti";
@@ -39,7 +38,6 @@ const iconMap: Record<string, React.ReactNode> = {
 };
 
 const RewardsSystem = () => {
-  const { language } = useLanguage();
   const [rewards, setRewards] = useState<Reward[]>(getLS(LS_KEYS.REWARDS, DEFAULT_REWARDS));
   const [showConfetti, setShowConfetti] = useState(false);
 
@@ -122,9 +120,9 @@ const RewardsSystem = () => {
         <CardHeader>
           <CardTitle className="text-xl flex items-center gap-2">
             <Trophy className="h-5 w-5 text-yellow-500 fill-orange-300" />
-            {language === 'fr' ? "Récompenses & Succès" : "Rewards & Achievements"}
+            {"Rewards & Achievements"}
           </CardTitle>
-          <p className="text-sm text-muted-foreground">{claimed}/{rewards.length} {language === 'fr' ? 'réclamés' : 'claimed'}</p>
+          <p className="text-sm text-muted-foreground">{claimed}/{rewards.length} {'claimed'}</p>
         </CardHeader>
         <CardContent className="space-y-3">
           {rewards.map(r => (

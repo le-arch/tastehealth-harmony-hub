@@ -430,10 +430,8 @@ const GoalWizard = () => {
 
       setShowConfetti(true);
       toast.success("All goals saved successfully!", { description: "View and track your progress in the Goals tab." });
-      setTimeout(() => {
-        setShowConfetti(false);
-        navigate('/progress');
-      }, 2500);
+      setShowConfetti(false);
+      navigate('/progress');
     } catch (e) {
       console.error('Error saving goals', e);
       toast.error('Could not save goals', { description: 'Please try again.' });
@@ -844,18 +842,19 @@ const GoalWizard = () => {
       </Card>
       
       {/* Navigation Buttons */}
-      <div className="flex justify-between">
+      <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">
         <Button 
           variant="outline" 
           onClick={handlePrevious} 
           disabled={currentStep === 1}
+          className="w-full sm:w-auto"
         >
           Previous
         </Button>
         {currentStep < steps.length ? (
           <Button 
             onClick={handleNext} 
-            className="bg-gradient-to-r from-primary to-primary/80 group"
+            className="bg-gradient-to-r from-primary to-primary/80 group w-full sm:w-auto"
           >
             Continue
             <ChevronRight className="h-4 w-4 ml-2 group-hover:translate-x-1 transition-transform" />
@@ -863,7 +862,7 @@ const GoalWizard = () => {
         ) : (
           <Button 
             onClick={handleSubmit} 
-            className="bg-gradient-to-r from-green-500 to-emerald-500 hover:from-green-600 hover:to-emerald-600"
+            className="bg-gradient-to-r from-green-500 to-emerald-500 hover:from-green-600 hover:to-emerald-600 w-full sm:w-auto"
           >
             <Trophy className="h-4 w-4 mr-2" />
             Complete & Save Goals

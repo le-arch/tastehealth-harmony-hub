@@ -1,7 +1,6 @@
 import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Award, Check } from "lucide-react";
-import { useLanguage } from "@/contexts/LanguageContext";
 import { getLS, setLS, LS_KEYS, CalorieEntry, ExerciseEntry, MealPlan } from "@/utils/localStorage";
 import { Badge } from "@/components/ui/badge";
 
@@ -28,7 +27,6 @@ const DEFAULT_BADGES: BadgeItem[] = [
 interface NutritionBadgesProps { userId?: string; addPoints?: (points: number, reason: string) => void; }
 
 const NutritionBadges = ({ addPoints }: NutritionBadgesProps) => {
-  const { language } = useLanguage();
   const [badges, setBadges] = useState<BadgeItem[]>(getLS('th_badges_list', DEFAULT_BADGES));
 
   useEffect(() => {
@@ -78,7 +76,7 @@ const NutritionBadges = ({ addPoints }: NutritionBadgesProps) => {
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <Award className="h-5 w-5 text-amber-500" />
-          {language === 'fr' ? "Badges Nutritionnels" : "Nutrition Badges"}
+          {"Nutrition Badges"}
           <Badge variant="secondary" className="ml-auto">{earned}/{badges.length}</Badge>
         </CardTitle>
       </CardHeader>

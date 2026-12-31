@@ -8,6 +8,7 @@ export function getLS<T>(key: string, fallback: T): T {
 
 export function setLS<T>(key: string, value: T): void {
   localStorage.setItem(key, JSON.stringify(value));
+  if (typeof window !== "undefined") window.dispatchEvent(new Event("tastehealth:records-changed"));
 }
 
 export function updateLS<T>(key: string, updater: (prev: T) => T, fallback: T): T {
@@ -62,6 +63,10 @@ export interface ProfileData {
 }
 
 export interface MealPlanItem {
+  customMeal?: boolean;
+  nutrition?: { calories: number; protein: number; carbs: number; fats: number; fiber: number };
+  recipeEstimate?: import('@/features/nutrition-intelligence/estimate').RecipeEstimate;
+  imageUrl?: string;
   id: string; name: string; calories: number;
   time?: string; // Make time optional for backward compatibility
   date?: string; // Add date field to track which specific date this meal is for
@@ -72,15 +77,21 @@ export interface MealPlanDay {
   lunch: MealPlanItem[];
   dinner: MealPlanItem[];
   snacks: MealPlanItem[];
+  drinks: MealPlanItem[];
+  fruits: MealPlanItem[];
 }
 
 export interface MealPlan {
   id: string; name: string; description: string; created_at: string;
+  weekStart?: string;
+  weeks?: Record<string, Record<string, MealPlanDay>>;
   days: Record<string, MealPlanDay>;
 }
 
 export interface CalorieEntry {
   id: string; date: string; calories: number; meal: string; notes: string;
+  estimated?: boolean;
+  nutrients?: { protein: number; carbs: number; fats: number };
 }
 
 export interface SleepEntry {
@@ -134,7 +145,7 @@ const DAYS_OF_WEEK = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'S
 export function createEmptyWeek(): Record<string, MealPlanDay> {
   const days: Record<string, MealPlanDay> = {};
   DAYS_OF_WEEK.forEach(d => {
-    days[d] = { breakfast: [], lunch: [], dinner: [], snacks: [] };
+    days[d] = { breakfast: [], lunch: [], dinner: [], snacks: [], drinks: [], fruits: [] };
   });
   return days;
 }

@@ -147,7 +147,7 @@ const ProfilePage = () => {
                   <div key={item.label} className="p-3 border rounded-lg"><span className="text-sm text-muted-foreground">{item.label}</span><p className="font-medium capitalize">{item.val}</p></div>
                 ))}
                 <div className="p-3 border rounded-lg col-span-full"><span className="text-sm text-muted-foreground">Health Goals</span><p className="font-medium capitalize">{saved.healthGoals}</p></div>
-                {saved.dietaryRestrictions && <div className="p-3 border rounded-lg col-span-full"><span className="text-sm text-muted-foreground">Dietary Restrictions</span><p className="font-medium">{saved.dietaryRestrictions}</p></div>}
+                {saved.dietaryRestrictions && <div className="p-3 border rounded-lg col-span-full"><span className="text-sm text-muted-foreground">Dietary Restrictions</span><p data-no-translate className="font-medium">{saved.dietaryRestrictions}</p></div>}
               </div>
             ) : (
               <div className="text-center py-8 text-muted-foreground"><p>Click "Edit Profile" to enter your information.</p></div>

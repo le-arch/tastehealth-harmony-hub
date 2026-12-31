@@ -37,9 +37,7 @@ const gpsQualityFromAccuracy = (acc: number | undefined) => {
 
 const ExerciseTracker: React.FC = () => {
   const { language } = useLanguage();
-  const tt = language === 'fr'
-    ? { manual: 'Saisie manuelle', live: '📍 Suivi en direct', start: 'Démarrer', stop: 'Arrêter et sauvegarder', pause: 'Pause', resume: 'Reprendre', activity: 'Activité', resumePrev: 'Reprendre la session précédente', gpsQuality: 'Qualité GPS', signalLost: 'Signal capteur perdu — la session continue, les données reprendront automatiquement.' }
-    : { manual: 'Manual log', live: '📍 Live tracking', start: 'Start', stop: 'Stop & save', pause: 'Pause', resume: 'Resume', activity: 'Activity', resumePrev: 'Resume previous session', gpsQuality: 'GPS quality', signalLost: 'Sensor signal lost — session continues; data will resume automatically.' };
+  const tt = { manual: 'Manual log', live: '📍 Live tracking', start: 'Start', stop: 'Stop & save', pause: 'Pause', resume: 'Resume', activity: 'Activity', resumePrev: 'Resume previous session', gpsQuality: 'GPS quality', signalLost: 'Sensor signal lost — session continues; data will resume automatically.' };
 
   const [entries, setEntries] = useState<ExerciseEntry[]>(getLS(LS_KEYS.EXERCISE_LOG, []));
   const [sessions, setSessions] = useState<MotionSession[]>(getLS(LS_KEYS.MOTION_SESSIONS, []));
@@ -242,7 +240,7 @@ const ExerciseTracker: React.FC = () => {
     const d = new Date(); d.setDate(d.getDate() - (6 - i));
     const dayStr = d.toDateString();
     const total = entries.filter(e => new Date(e.date).toDateString() === dayStr).reduce((s, e) => s + e.duration, 0);
-    return { day: d.toLocaleDateString(language === 'fr' ? 'fr' : 'en', { weekday: 'short' }), minutes: total };
+    return { day: d.toLocaleDateString(language, { weekday: 'short' }), minutes: total };
   });
 
   const fmtTime = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;

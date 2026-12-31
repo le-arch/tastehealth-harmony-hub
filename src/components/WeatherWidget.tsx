@@ -46,26 +46,16 @@ const LABELS: Record<string, Record<number, string>> = {
     80: 'Showers', 81: 'Heavy showers', 82: 'Violent showers',
     95: 'Thunderstorm', 96: 'Thunderstorm + hail', 99: 'Severe thunderstorm',
   },
-  fr: {
-    0: 'Ciel dégagé', 1: 'Plutôt dégagé', 2: 'Partiellement nuageux', 3: 'Couvert',
-    45: 'Brouillard', 48: 'Brouillard', 51: 'Bruine légère', 53: 'Bruine', 55: 'Bruine forte',
-    61: 'Pluie légère', 63: 'Pluie', 65: 'Pluie forte',
-    71: 'Neige légère', 73: 'Neige', 75: 'Neige forte',
-    80: 'Averses', 81: 'Averses fortes', 82: 'Averses violentes',
-    95: 'Orage', 96: 'Orage + grêle', 99: 'Orage violent',
-  },
 };
 
-const getTip = (lang: string, code: number, temp: number): string => {
-  const en = (s: string) => lang === 'fr' ? null : s;
-  const fr = (s: string) => lang === 'fr' ? s : null;
-  if (code >= 95) return (lang === 'fr' ? '⚡ Restez à l\'intérieur — orage. Une soupe chaude est recommandée.' : '⚡ Stay indoors — thunderstorm. Hot soup recommended.');
-  if (code >= 71 && code <= 75) return (lang === 'fr' ? '❄️ Couvrez-vous. Repas chauds et hydratation supplémentaire.' : '❄️ Bundle up. Warm meals + extra hydration.');
-  if (code >= 51 && code <= 82) return (lang === 'fr' ? '🌧️ Prenez un parapluie. Essayez une tisane chaude.' : '🌧️ Carry an umbrella. Try a warm herbal tea.');
-  if (temp >= 30) return (lang === 'fr' ? '🌡️ Journée chaude — buvez beaucoup d\'eau et mangez léger.' : '🌡️ Hot day — drink extra water and eat light.');
-  if (temp <= 5) return (lang === 'fr' ? '🥶 Très froid — privilégiez les repas chauds et caloriques.' : '🥶 Very cold — go for warm, calorie-dense meals.');
-  if (temp >= 20) return (lang === 'fr' ? '☀️ Idéal pour une promenade en plein air !' : '☀️ Great weather for an outdoor walk!');
-  return (lang === 'fr' ? '🌤️ Temps agréable — parfait pour un petit entraînement.' : '🌤️ Pleasant weather — perfect for a short workout.');
+const getTip = (code: number, temp: number): string => {
+  if (code >= 95) return ('⚡ Stay indoors — thunderstorm. Hot soup recommended.');
+  if (code >= 71 && code <= 75) return ('❄️ Bundle up. Warm meals + extra hydration.');
+  if (code >= 51 && code <= 82) return ('🌧️ Carry an umbrella. Try a warm herbal tea.');
+  if (temp >= 30) return ('🌡️ Hot day — drink extra water and eat light.');
+  if (temp <= 5) return ('🥶 Very cold — go for warm, calorie-dense meals.');
+  if (temp >= 20) return ('☀️ Great weather for an outdoor walk!');
+  return ('🌤️ Pleasant weather — perfect for a short workout.');
 };
 
 const WeatherWidget: React.FC = () => {
@@ -74,9 +64,7 @@ const WeatherWidget: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const tt = language === 'fr'
-    ? { loading: 'Chargement de la météo locale…', unavailable: 'Météo indisponible', feels: 'ressenti' }
-    : { loading: 'Loading local weather…', unavailable: 'Weather unavailable', feels: 'feels' };
+  const tt = { loading: 'Loading local weather…', unavailable: 'Weather unavailable', feels: 'feels' };
 
   useEffect(() => {
     let cancelled = false;
@@ -130,7 +118,7 @@ const WeatherWidget: React.FC = () => {
 
   const meta = ICONS[data.weatherCode] || ICONS[3];
   const Icon = meta.Icon;
-  const label = (LABELS[language] || LABELS.en)[data.weatherCode] || (LABELS[language] || LABELS.en)[3];
+  const label = LABELS.en[data.weatherCode] || LABELS.en[3];
 
   return (
     <motion.div initial={{ opacity: 0, y: 5 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}>
@@ -159,7 +147,7 @@ const WeatherWidget: React.FC = () => {
             <span className="flex items-center gap-1"><Wind className="h-3 w-3 text-slate-500" />{data.windSpeed} km/h</span>
           </div>
         </div>
-        <p className="text-xs text-sky-700 dark:text-sky-300 mt-2">{getTip(language, data.weatherCode, data.temperature)}</p>
+        <p className="text-xs text-sky-700 dark:text-sky-300 mt-2">{getTip(data.weatherCode, data.temperature)}</p>
       </Card>
     </motion.div>
   );

@@ -17,6 +17,10 @@ export interface MealDBItem {
     sugar: number;
     sodium: number;
   };
+  nutritionEstimated?: boolean;
+  macrosUnknown?: boolean;
+  nutrientsIncomplete?: boolean;
+  ingredientReferences?: string[];
 }
 
 export const MEAL_DATABASE: MealDBItem[] = [
@@ -53,7 +57,7 @@ export const MEAL_DATABASE: MealDBItem[] = [
     category: 'breakfast',
     recipe: {
       ingredients: ['1 cup Garri', '½ cup roasted groundnuts', '¼ cup sugar', '1 cup cold water'],
-      method: ['Mix garri with cold water.', 'Drain excess water.', 'Stir in sugar.', 'Top with groundnuts.', 'Serve immediately.']
+      method: ['Put the garri in a bowl and gradually pour in cold drinking water while stirring, stopping when the grains reach the texture you prefer.', 'Let it stand for 2-3 minutes so the garri softens; add a little more water if it is too firm.', 'Stir in sugar to taste and add roasted groundnuts.', 'Serve immediately.']
     },
     nutrition: { calories: 290, protein: 4, carbs: 62, fats: 5, fiber: 3, sugar: 25, sodium: 15 }
   },
@@ -631,7 +635,7 @@ export const MEAL_DATABASE: MealDBItem[] = [
     category: 'lunch',
     recipe: {
       ingredients: ['500g bitter leaves', '2 cups peanuts', '500g beef', '200g shrimp', '100g smoked fish', '2 onions', '3 cloves garlic', '1 tbsp ginger', '1 cup palm oil', '2 bouillon cubes', 'salt', 'pepper'],
-      method: ['Prepare bitter leaves (boil and squeeze 3 times).', 'Make peanut paste.', 'Heat oil, sauté onions.', 'Add peanut paste, cook 7 minutes.', 'Add meat and fish, simmer 30 minutes.', 'Add bitter leaves, cook 15 minutes.', 'Fold in shrimp.', 'Serve with plantains.']
+      method: ['Wash the bitter leaves thoroughly. If they are very bitter, blanch them in boiling water for 5 minutes, drain, squeeze out the water, and repeat once if needed.', 'Boil the beef with salt and one onion until tender; reserve the cooking stock. If using dried or smoked fish, rinse it and remove any bones.', 'Boil the peanuts for about 20 minutes until soft, drain, then grind to a coarse paste.', 'Heat the palm oil in a large pot. Sauté the remaining chopped onion and garlic until fragrant.', 'Stir in the peanut paste, then gradually add enough reserved stock to make a thick sauce. Simmer gently for about 10 minutes, stirring often.', 'Add the cooked beef and smoked fish; simmer for 5 minutes. Stir in the bitter leaves and cook over low heat for about 15 minutes until the sauce is thick and well combined.', 'Add the shrimp for the final 5 minutes of cooking. Taste, adjust the salt and pepper, and serve hot with plantains or another preferred accompaniment.']
     },
     nutrition: { calories: 820, protein: 52, carbs: 45, fats: 48, fiber: 9, sugar: 6, sodium: 710 }
   },
@@ -643,7 +647,7 @@ export const MEAL_DATABASE: MealDBItem[] = [
     category: 'lunch',
     recipe: {
       ingredients: ['500g bitter leaves', '2 cups peanuts', '400g shrimp', '100g smoked fish', '2 onions', '3 cloves garlic', '1 tbsp ginger', '1 cup palm oil', '2 bouillon cubes', 'salt'],
-      method: ['Prepare bitter leaves.', 'Make peanut paste.', 'Cook sauce as in Ndole.', 'Add shrimp last 5 minutes.', 'Serve with plantains.']
+      method: ['Wash the bitter leaves thoroughly. If they are very bitter, blanch them in boiling water for 5 minutes, drain, squeeze out the water, and repeat once if needed.', 'Boil the peanuts for about 20 minutes until soft, drain, and grind to a coarse paste.', 'Heat the palm oil in a pot and sauté the chopped onions, garlic, and ginger until fragrant.', 'Gradually stir in the peanut paste and enough water to make a thick sauce. Simmer gently for about 10 minutes, stirring frequently.', 'Add the smoked fish and crayfish, then stir in the prepared bitter leaves. Cook over low heat for about 15 minutes, stirring occasionally until thick.', 'Add the shrimp for the final 5 minutes. Taste, season with salt, and serve hot with plantains or miondo.']
     },
     nutrition: { calories: 710, protein: 45, carbs: 42, fats: 42, fiber: 9, sugar: 6, sodium: 650 }
   },
@@ -655,7 +659,7 @@ export const MEAL_DATABASE: MealDBItem[] = [
     category: 'lunch',
     recipe: {
       ingredients: ['500g bitter leaves', '2 cups peanuts', '500g beef', '1 cup crayfish', '2 onions', '1 cup palm oil', '2 bouillon cubes', 'salt'],
-      method: ['Prepare bitter leaves.', 'Make peanut paste.', 'Cook stew as in Ndole.', 'Add extra crayfish.', 'Simmer until oil rises.']
+      method: ['Wash the bitter leaves thoroughly. If they are very bitter, blanch them in boiling water for 5 minutes, drain, squeeze out the water, and repeat once if needed.', 'Boil the peanuts for about 20 minutes until soft, drain, and grind to a coarse paste.', 'Boil the beef with salt and one onion until tender; reserve the cooking stock.', 'Heat the palm oil in a large pot and sauté the remaining chopped onion until soft. Stir in the peanut paste, then gradually add the reserved stock to make a thick sauce.', 'Simmer gently for about 10 minutes, stirring often. Add the beef, bitter leaves, and crayfish; cook over low heat for about 15 minutes until thick and combined.', 'Taste, adjust the salt, and serve hot with plantains, rice, or miondo.']
     },
     nutrition: { calories: 740, protein: 48, carbs: 42, fats: 42, fiber: 9, sugar: 6, sodium: 680 }
   },

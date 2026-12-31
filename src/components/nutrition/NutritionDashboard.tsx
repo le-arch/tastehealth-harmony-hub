@@ -8,7 +8,6 @@ import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { TabsTrigger } from "@/components/ui/scrollable-tabs";
 import { ScrollableTabsList } from "@/components/ui/scrollable-tabs";
 import { Activity, Target, TrendingUp, Calendar, Award, Flame, Droplet, Utensils, Timer, Wrench, Gauge, Trophy, ChefHat } from "lucide-react";
-import { useLanguage } from "@/contexts/LanguageContext";
 import { useScreenSize } from "@/utils/mobile";
 import NutritionProgressWheel from "./NutritionProgressWheel";
 import WeeklyMealPrepPlanner from "./WeeklyMealPrepPlanner";
@@ -78,7 +77,6 @@ const NutritionDashboard = () => {
     return () => { window.removeEventListener('storage', handler); clearInterval(interval); };
   }, []);
 
-  const { language } = useLanguage();
   const { isMobile } = useScreenSize();
   const [activeTab, setActiveTab] = useState("dailyTools");
 
@@ -119,9 +117,7 @@ const NutritionDashboard = () => {
   const savedGoals = getLS<any[]>('th_saved_goals', []);
   const quizScores = getLS<any[]>('th_quiz_scores', []);
 
-  const t = language === 'fr'
-    ? { title: "Tableau de Bord Nutritionnel", dailyTools: "Outils", mealPrep: "Préparation", progressSummary: "Progrès", achievements: "Réalisations", dailyGoals: "Objectifs du Jour", calories: "Calories", protein: "Protéines", carbs: "Glucides", fat: "Lipides", water: "Eau", kcal: "kcal", grams: "g", glasses: "verres" }
-    : { title: "Nutrition Dashboard", dailyTools: "Daily Tools", mealPrep: "Meal Prep", progressSummary: "Progress", achievements: "Achievements", dailyGoals: "Today's Goals", calories: "Calories", protein: "Protein", carbs: "Carbs", fat: "Fat", water: "Water", kcal: "kcal", grams: "g", glasses: "glasses" };
+  const t = { title: "Nutrition Dashboard", dailyTools: "Daily Tools", mealPrep: "Meal Prep", progressSummary: "Progress", achievements: "Achievements", dailyGoals: "Today's Goals", calories: "Calories", protein: "Protein", carbs: "Carbs", fat: "Fat", water: "Water", kcal: "kcal", grams: "g", glasses: "glasses" };
 
   const calculateProgress = (current: number, target: number) => Math.min((current / target) * 100, 100);
 

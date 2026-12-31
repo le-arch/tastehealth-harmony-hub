@@ -1,88 +1,81 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { startOfWeek, format } from 'date-fns';
+import { buildShoppingList, shoppingLabel } from '@/features/nutrition-intelligence/shopping';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { ChefHat, RefreshCw, ShoppingCart, Calendar, Check } from 'lucide-react';
 import { getLS, LS_KEYS, ProfileData } from '@/utils/localStorage';
-import { MEAL_DATABASE, MealDBItem } from '@/data/mealDatabase';
+import { MealDBItem } from '@/data/mealDatabase';
+import { getMealDatabase } from '@/utils/customMealDatabase';
+import { getMealRules, matchesMealRules, preferenceScore } from '@/features/nutrition-intelligence/suitability';
+import T from '@/components/T';
 
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const SLOTS = ['breakfast', 'lunch', 'dinner', 'snacks', 'fruits'] as const;
 
 const WeeklyMealPrepPlanner: React.FC = () => {
-  const [seed, setSeed] = useState(0);
-  const [checkedMeals, setCheckedMeals] = useState<Set<string>>(new Set());
+  const storageKey = 'th_prep_checklist_' + format(startOfWeek(new Date(), { weekStartsOn: 1 }), 'yyyy-MM-dd');
+  const [saved] = useState(() => getLS<{ seed?: number; meals?: string[]; ingredients?: string[] }>(storageKey, {}));
+  const [seed, setSeed] = useState(saved.seed || 0);
+  const [checkedMeals, setCheckedMeals] = useState<Set<string>>(new Set(saved.meals || []));
+  const [checkedIngredients, setCheckedIngredients] = useState<Set<string>>(new Set(saved.ingredients || []));
+  useEffect(() => {
+    localStorage.setItem(storageKey, JSON.stringify({ seed, meals: [...checkedMeals], ingredients: [...checkedIngredients] }));
+  }, [storageKey, seed, checkedMeals, checkedIngredients]);
 
   const profile = getLS<ProfileData | null>(LS_KEYS.PROFILE, null);
+  const prefs = getLS<{ calorieGoal?: string }>('th_nutrition_prefs', {});
+  const dailyCalorieGoal = Number(profile?.calorieGoal || prefs.calorieGoal) || 2000;
 
-  const dietaryRestrictions = useMemo(() => {
-    if (!profile?.dietaryRestrictions) return [];
-    return profile.dietaryRestrictions.split(',').map(r => r.trim().toLowerCase()).filter(Boolean);
-  }, [profile?.dietaryRestrictions]);
-
-  const allergies = useMemo(() => {
-    return (profile?.allergies || '').toLowerCase().split(',').map(s => s.trim()).filter(Boolean);
-  }, [profile?.allergies]);
-
-  const filteredMeals = useMemo(() => {
-    const meatKw = ['chicken', 'beef', 'pork', 'lamb', 'turkey', 'bacon', 'goat', 'bushmeat'];
-    const fishKw = ['salmon', 'fish', 'tuna', 'shrimp', 'seafood', 'crayfish', 'catfish'];
-    const dairyKw = ['yogurt', 'cheese', 'milk', 'butter', 'cream'];
-    const eggKw = ['egg'];
-    const glutenKw = ['bread', 'pasta', 'flour', 'wheat'];
-    const nutKw = ['almond', 'walnut', 'cashew', 'peanut', 'nut', 'groundnut'];
-
-    const hasIng = (m: MealDBItem, kws: string[]) => {
-      const n = m.name.toLowerCase();
-      const ings = m.recipe.ingredients.map(i => i.toLowerCase());
-      return kws.some(k => n.includes(k) || ings.some(i => i.includes(k)));
-    };
-
-    return MEAL_DATABASE.filter(m => {
-      const n = m.name.toLowerCase();
-      const ings = m.recipe.ingredients.map(i => i.toLowerCase());
-      if (allergies.some(a => n.includes(a) || ings.some(i => i.includes(a)))) return false;
-      if (dietaryRestrictions.includes('vegan') && (hasIng(m, meatKw) || hasIng(m, fishKw) || hasIng(m, dairyKw) || hasIng(m, eggKw))) return false;
-      if (dietaryRestrictions.includes('vegetarian') && (hasIng(m, meatKw) || hasIng(m, fishKw))) return false;
-      if (dietaryRestrictions.includes('gluten-free') && hasIng(m, glutenKw)) return false;
-      if (dietaryRestrictions.includes('dairy-free') && hasIng(m, dairyKw)) return false;
-      if (dietaryRestrictions.includes('nut-free') && hasIng(m, nutKw)) return false;
-      return true;
-    });
-  }, [dietaryRestrictions, allergies]);
+  const rulesKey = JSON.stringify(getMealRules());
+  const rules = useMemo(() => JSON.parse(rulesKey) as ReturnType<typeof getMealRules>, [rulesKey]);
+  const dietaryRestrictions = rules.restrictions;
+  const filteredMeals = useMemo(() => getMealDatabase().filter(meal => meal.nutrition.calories > 0 && matchesMealRules(meal, rules)), [rules]);
 
   const weekPlan = useMemo(() => {
     const plan: Record<string, Record<string, MealDBItem>> = {};
     const used = new Set<string>();
 
+    const targetShare: Record<string, number> = { breakfast: 0.25, lunch: 0.3, dinner: 0.3, snacks: 0.1, fruits: 0.05 };
     const pickMeal = (cat: string) => {
       const pool = filteredMeals.filter(m => m.category === cat && !used.has(m.id));
-      if (pool.length === 0) return filteredMeals.find(m => m.category === cat) || filteredMeals[0];
-      const idx = Math.floor(Math.random() * pool.length);
-      used.add(pool[idx].id);
-      return pool[idx];
+      const available = pool.length ? pool : filteredMeals.filter(m => m.category === cat);
+      if (available.length === 0) return undefined;
+      const target = dailyCalorieGoal * (targetShare[cat] || 0.1);
+      const ranked = [...available].sort((a, b) => preferenceScore(b, rules) - preferenceScore(a, rules)
+        || Math.abs(a.nutrition.calories - target) - Math.abs(b.nutrition.calories - target));
+      const meal = ranked[seed % Math.min(ranked.length, 3)];
+      used.add(meal.id);
+      return meal;
     };
 
     for (const day of DAYS) {
       plan[day] = {};
       for (const slot of SLOTS) {
         const cat = slot === 'snacks' ? 'snacks' : slot;
-        plan[day][slot] = pickMeal(cat);
+        const picked = pickMeal(cat);
+        if (picked) plan[day][slot] = picked;
       }
     }
     return plan;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filteredMeals, seed]);
+  }, [filteredMeals, seed, dailyCalorieGoal]);
 
-  const shoppingList = useMemo(() => {
-    const ingredients = new Set<string>();
-    for (const day of DAYS) {
-      for (const slot of SLOTS) {
-        const meal = weekPlan[day]?.[slot];
-        if (meal) meal.recipe.ingredients.forEach(i => ingredients.add(i));
-      }
+  const shoppingList = useMemo(() => buildShoppingList(DAYS.flatMap(day =>
+    SLOTS.flatMap(slot => weekPlan[day]?.[slot]?.recipe.ingredients || [])
+  )), [weekPlan]);
+
+  const prepMeals = useMemo(() => {
+    const unique = new Map<string, { meal: MealDBItem; days: string[] }>();
+    for (const day of DAYS) for (const slot of SLOTS) {
+      const meal = weekPlan[day]?.[slot];
+      if (!meal) continue;
+      const existing = unique.get(meal.id);
+      if (existing) existing.days.push(day);
+      else unique.set(meal.id, { meal, days: [day] });
     }
-    return Array.from(ingredients).sort();
+    return [...unique.values()];
   }, [weekPlan]);
 
   const toggleCheck = (key: string) => {
@@ -104,6 +97,7 @@ const WeeklyMealPrepPlanner: React.FC = () => {
   }, [weekPlan]);
 
   const [showShopping, setShowShopping] = useState(false);
+  const t = { title: 'Weekly Meal Prep Plan', avg: 'kcal/day average', target: 'Daily target', shopping: 'Shopping List', regenerate: 'Generate another plan', day: 'Day', items: 'items', batch: 'Batch prep ingredients used across multiple recipes', used: 'uses' };
 
   return (
     <div className="space-y-4">
@@ -111,21 +105,21 @@ const WeeklyMealPrepPlanner: React.FC = () => {
         <div>
           <h3 className="text-lg font-semibold flex items-center gap-2">
             <ChefHat className="h-5 w-5 text-orange-500" />
-            Weekly Meal Prep Plan
+            {t.title}
           </h3>
           <p className="text-xs text-muted-foreground">
-            ~{totalCalories} kcal/day avg
+            ~{totalCalories} {t.avg} · {t.target}: {dailyCalorieGoal} kcal
             {dietaryRestrictions.length > 0 && ` • ${dietaryRestrictions.join(', ')}`}
           </p>
         </div>
         <div className="flex gap-2">
           <Button variant="outline" size="sm" onClick={() => setShowShopping(!showShopping)}>
             <ShoppingCart className="h-4 w-4 mr-1" />
-            Shopping List
+            {t.shopping}
           </Button>
-          <Button variant="outline" size="sm" onClick={() => { setSeed(s => s + 1); setCheckedMeals(new Set()); }}>
+          <Button variant="outline" size="sm" onClick={() => { setSeed(s => s + 1); setCheckedMeals(new Set()); setCheckedIngredients(new Set()); }}>
             <RefreshCw className="h-4 w-4 mr-1" />
-            Regenerate
+            {t.regenerate}
           </Button>
         </div>
       </div>
@@ -133,27 +127,45 @@ const WeeklyMealPrepPlanner: React.FC = () => {
       {showShopping && (
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm">Shopping List ({shoppingList.length} items)</CardTitle>
+            <CardTitle className="text-sm">{t.shopping} ({shoppingList.length} {t.items})</CardTitle>
           </CardHeader>
           <CardContent>
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-1 max-h-60 overflow-y-auto">
-              {shoppingList.map((item, i) => (
-                <label key={i} className="flex items-center gap-2 text-xs p-1 cursor-pointer hover:bg-muted/50 rounded">
-                  <input type="checkbox" className="rounded" />
-                  <span>{item}</span>
+              {shoppingList.map(item => (
+                <label key={shoppingLabel(item)} className="flex items-center gap-2 text-xs p-1 cursor-pointer hover:bg-muted/50 rounded">
+                  <input type="checkbox" className="rounded" checked={checkedIngredients.has(shoppingLabel(item))} onChange={() => setCheckedIngredients(prev => {
+                    const next = new Set(prev);
+                    next.has(shoppingLabel(item)) ? next.delete(shoppingLabel(item)) : next.add(shoppingLabel(item));
+                    return next;
+                  })} />
+                  <span><T>{shoppingLabel(item)}</T>{item.recipes > 1 ? ' · ' + item.recipes + ' ' + t.used : ''}</span>
                 </label>
               ))}
             </div>
+            <p className="text-xs text-muted-foreground mt-3">{t.batch}</p>
           </CardContent>
         </Card>
       )}
 
+      <p className="text-xs text-muted-foreground">Check ingredients and cross-contact before preparing meals. Quantities combine matching units where available.</p>
+      <Card>
+        <CardHeader><CardTitle className="text-base">Preparation guide</CardTitle></CardHeader>
+        <CardContent className="space-y-2">
+          {prepMeals.length === 0 && <p className="text-sm text-muted-foreground">No recipes match the current preferences.</p>}
+          {prepMeals.map(({ meal, days }) => <details key={meal.id} className="rounded-md border p-2">
+            <summary className="cursor-pointer text-sm font-medium"><T>{meal.name}</T> · {days.map(day => day.slice(0, 3)).join(', ')}</summary>
+            <ol className="mt-2 list-decimal space-y-1 ps-5 text-sm text-muted-foreground">
+              {meal.recipe.method.map((step, index) => <li key={index}><T>{step}</T></li>)}
+            </ol>
+          </details>)}
+        </CardContent>
+      </Card>
       <div className="overflow-x-auto rounded-lg border">
         <table className="w-full border-collapse min-w-[700px]">
           <thead>
             <tr>
               <th className="p-2 text-left text-xs font-semibold bg-muted/50 border-b border-r w-20">
-                <Calendar className="h-3 w-3 inline mr-1" />Day
+                <Calendar className="h-3 w-3 inline mr-1" />{t.day}
               </th>
               {SLOTS.map(s => (
                 <th key={s} className="p-2 text-left text-xs font-semibold bg-muted/50 border-b border-r capitalize">{s}</th>
@@ -181,7 +193,7 @@ const WeeklyMealPrepPlanner: React.FC = () => {
                             {checked && <Check className="h-3 w-3 text-green-500 shrink-0 mt-0.5" />}
                             <div>
                               <p className={`font-medium leading-tight ${checked ? 'line-through text-muted-foreground' : ''}`}>
-                                {meal.name}
+                                <T>{meal.name}</T>
                               </p>
                               <span className="text-muted-foreground">{meal.nutrition.calories} kcal</span>
                             </div>

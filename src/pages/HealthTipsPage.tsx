@@ -45,7 +45,6 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { toast } from 'sonner';
-import { useLanguage } from '@/contexts/LanguageContext';
 import { useScreenSize } from '@/utils/mobile';
 
 // Enhanced Health Tip Interface with rich content
@@ -1216,7 +1215,6 @@ const ALL_TIPS: HealthTip[] = [
 
 
 const HealthTipsPage: React.FC = () => {
-  const { language } = useLanguage();
   const { isMobile } = useScreenSize();
   const [dailyTips, setDailyTips] = useState<HealthTip[]>([]);
   const [savedTips, setSavedTips] = useState<string[]>([]);

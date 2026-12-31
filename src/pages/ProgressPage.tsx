@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import Confetti from '@/components/Confetti';
 import { motion } from 'framer-motion';
 import PageLayout from '@/components/PageLayout';
@@ -7,12 +8,12 @@ import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ScrollableTabsList } from '@/components/ui/scrollable-tabs';
 import { Badge } from '@/components/ui/badge';
-import { useLanguage } from '@/contexts/LanguageContext';
-import BMICalculator from '@/components/health/BMICalculator';
+// import BMICalculator from '@/components/health/BMICalculator';
 import ProgressTracker from '@/components/health/ProgressTracker';
 import CalorieTracker from '@/components/health/CalorieTracker';
 import SleepTracker from '@/components/health/SleepTracker';
 import ExerciseTracker from '@/components/health/ExerciseTracker';
+import ActivityInsights from '@/features/activity-insights/ActivityInsights';
 import HydrationInput from '@/components/health/HydrationInput';
 import HeartRateTracker from '@/components/health/HeartRateTracker';
 import BloodPressureTracker from '@/components/health/BloodPressureTracker';
@@ -169,8 +170,14 @@ const ProgressDashboardAnimation = ({ progress = 0, isActive = false }) => {
 };
 
 const ProgressPage = () => {
-  const { language } = useLanguage();
-  const [activeTab, setActiveTab] = useState<string>("overview");
+  const [searchParams] = useSearchParams();
+  const requestedTab = searchParams.get("tab");
+  const requestedTracker = searchParams.get("tracker");
+  const [activeTab, setActiveTab] = useState<string>(() =>
+    requestedTab && ["overview", "trackers", "wizard", "goals", "history"].includes(requestedTab) ? requestedTab : "overview"
+  );
+  const trackerTab = requestedTracker && ["calories", "sleep", "exercise", "water", "heart", "bp", "temp", "orientation"].includes(requestedTracker)
+    ? requestedTracker : "calories";
   const { isMobile, isTablet } = useScreenSize();
   const isSmallScreen = isMobile || isTablet;
   const [goalText, setGoalText] = useState('');
@@ -178,29 +185,7 @@ const ProgressPage = () => {
   const [showJogger, setShowJogger] = useState(true);
   const [joggerProgress, setJoggerProgress] = useState(0);
 
-  const t = language === 'fr'
-    ? { 
-        title: "Progrès & Objectifs", 
-        overview: "Vue d'ensemble", 
-        trackers: "Saisir données", 
-        wizard: "Assistant Objectifs", 
-        history: "Historique", 
-        goals: "Objectifs", 
-        subtitle: "Suivez votre parcours santé", 
-        calories: "Calories", 
-        sleep: "Sommeil", 
-        exercise: "Exercice", 
-        water: "Hydratation", 
-        bmiTracker: "IMC", 
-        trackDescription: "Saisissez vos données de santé",
-        addProgress: "Ajouter des données", 
-        editProgress: "Modifier les données",
-        weeklyProgress: "Progrès Hebdomadaire",
-        keepGoing: "Continuez comme ça !",
-        almostThere: "Presque là !",
-        greatJob: "Excellent travail !"
-      }
-    : { 
+  const t = {
         title: "Progress & Goals", 
         overview: "Overview", 
         trackers: "Track Data", 
@@ -422,8 +407,9 @@ const ProgressPage = () => {
           </ScrollableTabsList>
 
           <TabsContent value="overview" className="space-y-4 mt-4">
+            <ActivityInsights />
             <ProgressTracker />
-            <BMICalculator />
+            {/*<BMICalculator />*/}
           </TabsContent>
 
           <TabsContent value="trackers" className="mt-4">
@@ -433,7 +419,7 @@ const ProgressPage = () => {
                 <CardDescription className="text-sm">{t.trackDescription}</CardDescription>
               </CardHeader>
               <CardContent>
-                <Tabs defaultValue="calories" className="w-full">
+                <Tabs defaultValue={trackerTab} className="w-full">
                   <ScrollableTabsList className="flex w-full">
                     <TabsTrigger value="calories" className="flex-1">
                       <Flame className="h-4 w-4 text-orange-500" />
@@ -477,7 +463,7 @@ const ProgressPage = () => {
                     <TabsContent value="sleep"><SleepTracker /></TabsContent>
                     <TabsContent value="exercise"><ExerciseTracker /></TabsContent>
                     <TabsContent value="water"><HydrationInput /></TabsContent>
-                    <TabsContent value="bmi"><BMICalculator /></TabsContent>
+                    {/*<TabsContent value="bmi"><BMICalculator /></TabsContent>*/}
                     <TabsContent value="heart"><HeartRateTracker /></TabsContent>
                     <TabsContent value="bp"><BloodPressureTracker /></TabsContent>
                     <TabsContent value="temp"><BodyTempTracker /></TabsContent>

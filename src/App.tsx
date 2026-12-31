@@ -6,6 +6,9 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { LanguageProvider } from "./contexts/LanguageContext";
+import AutoTranslate from "./components/AutoTranslate";
+import SyncMonitor from "./features/offline-sync/SyncMonitor";
+import CloudSyncMonitor from "./features/cloud-sync/CloudSyncMonitor";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import { NutritionProvider } from "../src/contexts/NutritionContext";
 import { NotificationProvider } from "./contexts/NotificationContext";
@@ -39,12 +42,15 @@ function App() {
     <QueryClientProvider client={queryClient}>
       <NotificationProvider>
         <LanguageProvider>
+          <AutoTranslate />
+          <SyncMonitor />
           <ThemeProvider>
             <NutritionProvider>
               <TooltipProvider>
                 <Toaster />
                 <Sonner />
                 <Router>
+                  <CloudSyncMonitor />
                   <RouteTransitionWrapper />
                 </Router>
               </TooltipProvider>

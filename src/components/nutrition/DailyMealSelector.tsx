@@ -3,14 +3,19 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { MEAL_DATABASE, MealDBItem } from '@/data/mealDatabase';
-import { useLanguage } from '@/contexts/LanguageContext';
+import { MealDBItem } from '@/data/mealDatabase';
+import { getMealDatabase } from '@/utils/customMealDatabase';
+import { resolveStoredMeal } from '@/features/nutrition-intelligence/storedMeal';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { useNotifications } from '@/contexts/NotificationContext';
 import { getLS, setLS, LS_KEYS, CalorieEntry, MealPlanItem } from '@/utils/localStorage';
 import { Trash2, Activity, Clock, CheckCircle2, Calendar as CalendarIcon } from 'lucide-react';
 import { Calendar as CalendarComponent } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { format, isToday } from 'date-fns';
+import { format, isToday, startOfWeek } from 'date-fns';
+import { toast } from 'sonner';
 
 interface DailyMealEntry {
   id: string;
@@ -26,42 +31,29 @@ interface DailyMealSelectorProps {
   selectedDate?: Date;
 }
 
-const DailyMealSelector: React.FC<DailyMealSelectorProps> = ({ 
-  mealPlanMeals = [], 
-  selectedDate = new Date() 
+const DailyMealSelector: React.FC<DailyMealSelectorProps> = ({
+  mealPlanMeals = [],
+  selectedDate = new Date()
 }) => {
+  const mealDatabase = getMealDatabase();
   const [selectedMeals, setSelectedMeals] = useState<DailyMealEntry[]>([]);
+  const [loadedDate, setLoadedDate] = useState('');
+  const [loggingMeal, setLoggingMeal] = useState<DailyMealEntry | null>(null);
+  const [servings, setServings] = useState('1');
   const [viewDate, setViewDate] = useState<Date>(selectedDate);
   const [isDatePickerOpen, setIsDatePickerOpen] = useState(false);
-  const { language } = useLanguage();
   const { addNotification } = useNotifications();
 
-  const t = language === 'fr'
-    ? { 
-        title: 'Repas d\'Aujourd\'hui', 
-        totalCalories: 'Calories Totales', 
-        breakfast: 'Petit déjeuner', 
-        lunch: 'Déjeuner', 
-        dinner: 'Dîner', 
-        snacks: 'Collations', 
-        drinks: 'Boissons', 
-        removeAll: 'Effacer Tout', 
-        empty: 'Aucun repas sélectionné',
-        fromMealPlan: 'Du plan de repas',
-        logMeal: 'Enregistrer',
-        logged: 'Enregistré',
-        scheduled: 'Prévu',
-        selectDate: 'Choisir une date'
-      }
-    : { 
-        title: 'Today\'s Meals', 
-        totalCalories: 'Total Calories', 
-        breakfast: 'Breakfast', 
-        lunch: 'Lunch', 
-        dinner: 'Dinner', 
-        snacks: 'Snacks', 
-        drinks: 'Drinks', 
-        removeAll: 'Clear All', 
+  const t = {
+        title: 'Today\'s Meals',
+        totalCalories: 'Total Calories',
+        breakfast: 'Breakfast',
+        lunch: 'Lunch',
+        dinner: 'Dinner',
+        snacks: 'Snacks',
+        drinks: 'Drinks',
+        fruits: 'Fruits',
+        removeAll: 'Clear All',
         empty: 'No meals selected yet',
         fromMealPlan: 'From Meal Plan',
         logMeal: 'Log',
@@ -70,7 +62,7 @@ const DailyMealSelector: React.FC<DailyMealSelectorProps> = ({
         selectDate: 'Select Date'
       };
 
-  const categories = ['breakfast', 'lunch', 'dinner', 'snacks', 'drinks'] as const;
+  const categories = ['breakfast', 'lunch', 'dinner', 'snacks', 'drinks', 'fruits'] as const;
 
   // Load meals from localStorage on mount and when date changes
   useEffect(() => {
@@ -80,18 +72,18 @@ const DailyMealSelector: React.FC<DailyMealSelectorProps> = ({
 
   const loadMealsForDate = (date: Date) => {
     const dateKey = format(date, 'yyyy-MM-dd');
+    setLoadedDate(dateKey);
     const stored = localStorage.getItem(`th_daily_meals_${dateKey}`);
-    
+
     if (stored) {
       try {
         const parsed = JSON.parse(stored);
         const meals = parsed
           .map((item: any) => {
-            const meal = MEAL_DATABASE.find(m => m.id === item.mealId) || 
-              MEAL_DATABASE.find(m => m.name === item.mealName);
-            return meal ? { 
-              id: item.id, 
-              meal, 
+            const meal = resolveStoredMeal(item, mealDatabase);
+            return meal ? {
+              id: item.id,
+              meal,
               timestamp: new Date(item.timestamp),
               scheduledTime: item.scheduledTime,
               logged: item.logged || false,
@@ -114,43 +106,51 @@ const DailyMealSelector: React.FC<DailyMealSelectorProps> = ({
     try {
       const plans = getLS<any[]>(LS_KEYS.MEAL_PLANS, []);
       if (plans.length === 0) return;
-      
+
       const dayOfWeek = date.getDay();
       const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
       const dayName = dayNames[dayOfWeek];
       const dateKey = format(date, 'yyyy-MM-dd');
+      const weekKey = format(startOfWeek(date, { weekStartsOn: 1 }), 'yyyy-MM-dd');
       const syncKey = `th_meal_plan_synced_${dateKey}`;
-      
+
       // Skip if already synced for this date
       if (localStorage.getItem(syncKey)) return;
-      
+
       const existingStored = localStorage.getItem(`th_daily_meals_${dateKey}`);
       const existingMeals = existingStored ? JSON.parse(existingStored) : [];
       const existingNames = new Set(existingMeals.map((m: any) => m.mealName));
-      
+
       let newMeals: any[] = [];
-      const categories = ['breakfast', 'lunch', 'dinner', 'snacks'];
-      const defaultTimes: Record<string, string> = { breakfast: '08:00', lunch: '12:30', dinner: '19:00', snacks: '15:30' };
-      
+      const categories = ['breakfast', 'lunch', 'dinner', 'snacks', 'drinks', 'fruits'];
+      const defaultTimes: Record<string, string> = { breakfast: '08:00', lunch: '12:30', dinner: '19:00', snacks: '15:30', drinks: '10:00', fruits: '10:30' };
+
       plans.forEach(plan => {
-        const dayData = plan.days?.[dayName];
+        const legacyWeek = plan.weekStart || format(startOfWeek(new Date(plan.created_at), { weekStartsOn: 1 }), 'yyyy-MM-dd');
+        const activeDays = plan.weeks?.[weekKey] || (legacyWeek === weekKey ? plan.days : undefined);
+        const dayData = activeDays?.[dayName];
         if (!dayData) return;
-        
+
         categories.forEach(cat => {
           const catMeals = dayData[cat] || [];
           catMeals.forEach((planMeal: any) => {
             if (existingNames.has(planMeal.name)) return;
             existingNames.add(planMeal.name);
-            
-            const dbMeal = MEAL_DATABASE.find(m => m.name === planMeal.name);
+
+            const dbMeal = mealDatabase.find(m => m.name === planMeal.name);
             newMeals.push({
               id: crypto.randomUUID(),
-              mealId: dbMeal?.id || planMeal.name,
+              mealId: planMeal.customMeal ? planMeal.id : dbMeal?.id || planMeal.name,
               mealName: planMeal.name,
-              calories: dbMeal?.nutrition.calories || planMeal.calories || 0,
-              protein: dbMeal?.nutrition.protein || 0,
-              carbs: dbMeal?.nutrition.carbs || 0,
-              fats: dbMeal?.nutrition.fats || 0,
+              calories: planMeal.customMeal ? planMeal.calories ?? 0 : dbMeal?.nutrition.calories ?? planMeal.calories ?? 0,
+              nutrition: planMeal.nutrition,
+              recipeEstimate: planMeal.recipeEstimate,
+              imageUrl: planMeal.imageUrl,
+              customMeal: Boolean(planMeal.customMeal || !dbMeal),
+              macrosUnknown: Boolean(planMeal.customMeal || !dbMeal) && !planMeal.nutrition,
+              protein: planMeal.customMeal ? planMeal.nutrition?.protein || 0 : dbMeal?.nutrition.protein || 0,
+              carbs: planMeal.customMeal ? planMeal.nutrition?.carbs || 0 : dbMeal?.nutrition.carbs || 0,
+              fats: planMeal.customMeal ? planMeal.nutrition?.fats || 0 : dbMeal?.nutrition.fats || 0,
               category: cat,
               timestamp: date.toISOString(),
               scheduledTime: planMeal.time || defaultTimes[cat],
@@ -160,7 +160,7 @@ const DailyMealSelector: React.FC<DailyMealSelectorProps> = ({
           });
         });
       });
-      
+
       if (newMeals.length > 0) {
         const combined = [...existingMeals, ...newMeals];
         localStorage.setItem(`th_daily_meals_${dateKey}`, JSON.stringify(combined));
@@ -180,9 +180,11 @@ const DailyMealSelector: React.FC<DailyMealSelectorProps> = ({
     if (mealPlanMeals.length > 0) {
       const mealPlanEntries = mealPlanMeals
         .map(mealPlanItem => {
-          const meal = MEAL_DATABASE.find(m => m.name === mealPlanItem.name);
+          const meal = mealPlanItem.customMeal
+            ? resolveStoredMeal({ ...mealPlanItem, mealName: mealPlanItem.name }, mealDatabase)
+            : mealDatabase.find(m => m.name === mealPlanItem.name);
           if (!meal) return null;
-          
+
           return {
             id: `plan-${mealPlanItem.id}`,
             meal,
@@ -206,6 +208,7 @@ const DailyMealSelector: React.FC<DailyMealSelectorProps> = ({
   // Save to localStorage whenever selectedMeals changes
   useEffect(() => {
     const dateKey = format(viewDate, 'yyyy-MM-dd');
+    if (loadedDate !== dateKey) return;
     const mealsToSave = selectedMeals.map(entry => ({
       id: entry.id,
       mealId: entry.meal.id,
@@ -214,6 +217,12 @@ const DailyMealSelector: React.FC<DailyMealSelectorProps> = ({
       protein: entry.meal.nutrition.protein,
       carbs: entry.meal.nutrition.carbs,
       fats: entry.meal.nutrition.fats,
+      nutrition: entry.meal.nutrition,
+      recipe: entry.meal.recipe,
+      nutritionEstimated: entry.meal.nutritionEstimated,
+      macrosUnknown: entry.meal.macrosUnknown,
+      customMeal: entry.meal.description === 'Personal meal',
+      imageUrl: entry.meal.image.startsWith('data:') ? entry.meal.image : undefined,
       category: entry.meal.category,
       timestamp: entry.timestamp.toISOString(),
       scheduledTime: entry.scheduledTime,
@@ -221,7 +230,7 @@ const DailyMealSelector: React.FC<DailyMealSelectorProps> = ({
       mealPlanId: entry.mealPlanId
     }));
     localStorage.setItem(`th_daily_meals_${dateKey}`, JSON.stringify(mealsToSave));
-  }, [selectedMeals, viewDate]);
+  }, [selectedMeals, viewDate, loadedDate]);
 
   const totalNutrition = selectedMeals.reduce((acc, entry) => ({
     calories: acc.calories + entry.meal.nutrition.calories,
@@ -231,8 +240,22 @@ const DailyMealSelector: React.FC<DailyMealSelectorProps> = ({
   }), { calories: 0, protein: 0, carbs: 0, fats: 0 });
 
   const logMeal = (entry: DailyMealEntry) => {
+    if (!(entry.meal.nutrition.calories > 0)) {
+      toast.error('Add a calorie estimate to this recipe before logging it.');
+      return;
+    }
+    setServings('1');
+    setLoggingMeal(entry);
+  };
+
+  const confirmLogMeal = () => {
+    const entry = loggingMeal;
+    const quantity = Number(servings);
+    if (!entry || !Number.isFinite(quantity) || quantity <= 0 || quantity > 100) return;
+    setLoggingMeal(null);
+    const loggedCalories = Math.round(entry.meal.nutrition.calories * quantity);
     // Mark as logged in the daily meals
-    const updated = selectedMeals.map(e => 
+    const updated = selectedMeals.map(e =>
       e.id === entry.id ? { ...e, logged: true } : e
     );
     setSelectedMeals(updated);
@@ -241,27 +264,33 @@ const DailyMealSelector: React.FC<DailyMealSelectorProps> = ({
     const calorieEntry: CalorieEntry = {
       id: crypto.randomUUID(),
       date: viewDate.toISOString(),
-      calories: entry.meal.nutrition.calories,
+      calories: loggedCalories,
       meal: entry.meal.category,
-      notes: entry.meal.name,
+      notes: entry.meal.name + (quantity !== 1 ? ` × ${quantity} servings` : ''),
+      estimated: true,
+      nutrients: entry.meal.macrosUnknown ? undefined : {
+        protein: Math.round(entry.meal.nutrition.protein * quantity * 10) / 10,
+        carbs: Math.round(entry.meal.nutrition.carbs * quantity * 10) / 10,
+        fats: Math.round(entry.meal.nutrition.fats * quantity * 10) / 10,
+      },
     };
-    
+
     const existing = getLS<CalorieEntry[]>(LS_KEYS.CALORIE_LOG, []);
     setLS(LS_KEYS.CALORIE_LOG, [calorieEntry, ...existing]);
 
-    addNotification({ 
-      title: 'Meal Logged', 
-      message: `${entry.meal.name} (${entry.meal.nutrition.calories} kcal) logged to calorie tracker`, 
-      type: 'success' 
+    addNotification({
+      title: 'Meal Logged',
+      message: `${entry.meal.name} (${loggedCalories} kcal) logged to calorie tracker`,
+      type: 'success'
     });
   };
 
-  const removeMeal = (id: string) => { 
-    setSelectedMeals(selectedMeals.filter(entry => entry.id !== id)); 
+  const removeMeal = (id: string) => {
+    setSelectedMeals(selectedMeals.filter(entry => entry.id !== id));
   };
 
-  const clearAll = () => { 
-    setSelectedMeals([]); 
+  const clearAll = () => {
+    setSelectedMeals([]);
   };
 
   const groupedByCategory = categories.reduce((acc, category) => {
@@ -274,6 +303,16 @@ const DailyMealSelector: React.FC<DailyMealSelectorProps> = ({
 
   return (
     <div className="space-y-4">
+      <Dialog open={!!loggingMeal} onOpenChange={open => !open && setLoggingMeal(null)}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Confirm meal portion</DialogTitle>
+            <DialogDescription>{loggingMeal?.meal.name}</DialogDescription></DialogHeader>
+          <div><Label htmlFor="log-servings">Servings eaten</Label>
+            <Input id="log-servings" type="number" min="0.1" max="100" step="any" value={servings} onChange={e => setServings(e.target.value)} /></div>
+          <p className="text-sm">Estimated calories · {Math.round((loggingMeal?.meal.nutrition.calories || 0) * (Number(servings) || 0))} kcal</p>
+          <Button disabled={!(Number(servings) > 0 && Number(servings) <= 100)} onClick={confirmLogMeal}>Log meal</Button>
+        </DialogContent>
+      </Dialog>
       {/* Date Selector */}
       <div className="flex items-center justify-between mb-2">
         <Popover open={isDatePickerOpen} onOpenChange={setIsDatePickerOpen}>
@@ -381,7 +420,7 @@ const DailyMealSelector: React.FC<DailyMealSelectorProps> = ({
                 {categories.map((category) => {
                   const meals = groupedByCategory[category];
                   if (meals.length === 0) return null;
-                  
+
                   return (
                     <div key={category} className="space-y-2">
                       <h4 className="font-medium text-sm capitalize flex items-center gap-2">
@@ -392,14 +431,14 @@ const DailyMealSelector: React.FC<DailyMealSelectorProps> = ({
                       </h4>
                       <AnimatePresence>
                         {meals.map((entry) => (
-                          <motion.div 
-                            key={entry.id} 
-                            initial={{ opacity: 0, x: -20 }} 
-                            animate={{ opacity: 1, x: 0 }} 
+                          <motion.div
+                            key={entry.id}
+                            initial={{ opacity: 0, x: -20 }}
+                            animate={{ opacity: 1, x: 0 }}
                             exit={{ opacity: 0, x: -20 }}
                             className={`flex items-center justify-between p-3 rounded-lg ${
-                              entry.logged 
-                                ? 'bg-green-500/10 border border-green-500/20' 
+                              entry.logged
+                                ? 'bg-green-500/10 border border-green-500/20'
                                 : 'bg-muted'
                             }`}
                           >
@@ -425,14 +464,14 @@ const DailyMealSelector: React.FC<DailyMealSelectorProps> = ({
                               </div>
                               <p className="font-medium text-sm truncate mt-1">{entry.meal.name}</p>
                               <p className="text-xs text-muted-foreground">
-                                {entry.meal.nutrition.calories} kcal • P: {entry.meal.nutrition.protein}g • C: {entry.meal.nutrition.carbs}g • F: {entry.meal.nutrition.fats}g
+                                ~{entry.meal.nutrition.calories} kcal { !entry.meal.macrosUnknown && <>• P: {entry.meal.nutrition.protein}g • C: {entry.meal.nutrition.carbs}g • F: {entry.meal.nutrition.fats}g</> }
                               </p>
                             </div>
                             <div className="flex items-center gap-1">
                               {!entry.logged && (
-                                <Button 
-                                  variant="ghost" 
-                                  size="sm" 
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
                                   onClick={() => logMeal(entry)}
                                   className="text-green-600 hover:text-green-700 hover:bg-green-100 dark:hover:bg-green-900/20"
                                 >
@@ -440,10 +479,10 @@ const DailyMealSelector: React.FC<DailyMealSelectorProps> = ({
                                   {t.logMeal}
                                 </Button>
                               )}
-                              <Button 
-                                variant="ghost" 
-                                size="sm" 
-                                onClick={() => removeMeal(entry.id)} 
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => removeMeal(entry.id)}
                                 className="text-red-600 hover:text-red-700"
                               >
                                 <Trash2 className="h-4 w-4" />
@@ -467,9 +506,9 @@ const DailyMealSelector: React.FC<DailyMealSelectorProps> = ({
 
               {/* Clear All Button */}
               {selectedMeals.length > 0 && (
-                <Button 
-                  variant="outline" 
-                  className="w-full text-red-600 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-900/20" 
+                <Button
+                  variant="outline"
+                  className="w-full text-red-600 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-900/20"
                   onClick={clearAll}
                 >
                   <Trash2 className="h-4 w-4 mr-2" />

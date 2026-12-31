@@ -7,8 +7,8 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Plus } from "lucide-react";
 import { toast } from "sonner";
-import { useLanguage } from "@/contexts/LanguageContext";
 import { getLS, setLS, LS_KEYS, MealPlan, createEmptyWeek } from "@/utils/localStorage";
+import { startOfWeek, format } from "date-fns";
 
 interface CreateMealPlanDialogProps {
   onMealPlanCreated?: () => void;
@@ -20,17 +20,18 @@ export function CreateMealPlanDialog({ onMealPlanCreated, buttonText = "Create M
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
-  const { language } = useLanguage();
+  const t = { button: buttonText, title: 'Create Meal Plan', name: 'Plan Name', nameHint: 'Enter plan name', description: 'Description', descriptionHint: 'Description (optional)', create: 'Create Plan', created: 'Meal plan created!' };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const plans = getLS<MealPlan[]>(LS_KEYS.MEAL_PLANS, []);
     const newPlan: MealPlan = {
       id: crypto.randomUUID(), name, description, created_at: new Date().toISOString(),
+      weekStart: format(startOfWeek(new Date(), { weekStartsOn: 1 }), 'yyyy-MM-dd'),
       days: createEmptyWeek(),
     };
     setLS(LS_KEYS.MEAL_PLANS, [...plans, newPlan]);
-    toast.success("Meal plan created!");
+    toast.success(t.created);
     setOpen(false); setName(""); setDescription("");
     onMealPlanCreated?.();
     // Force re-render by dispatching storage event
@@ -40,20 +41,20 @@ export function CreateMealPlanDialog({ onMealPlanCreated, buttonText = "Create M
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button>{buttonIcon}{language === 'fr' ? "Créer un Plan de Repas" : buttonText}</Button>
+        <Button>{buttonIcon}{t.button}</Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-md">
-        <DialogHeader><DialogTitle>{language === 'fr' ? "Créer un Plan de Repas" : "Create Meal Plan"}</DialogTitle></DialogHeader>
+        <DialogHeader><DialogTitle>{t.title}</DialogTitle></DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label htmlFor="plan-name" className="block text-sm font-medium mb-1">Plan Name</label>
-            <Input id="plan-name" placeholder="Enter plan name" value={name} onChange={(e) => setName(e.target.value)} required />
+            <label htmlFor="plan-name" className="block text-sm font-medium mb-1">{t.name}</label>
+            <Input id="plan-name" placeholder={t.nameHint} value={name} onChange={(e) => setName(e.target.value)} required />
           </div>
           <div>
-            <label htmlFor="plan-description" className="block text-sm font-medium mb-1">Description</label>
-            <Textarea id="plan-description" placeholder="Description (optional)" value={description} onChange={(e) => setDescription(e.target.value)} rows={3} />
+            <label htmlFor="plan-description" className="block text-sm font-medium mb-1">{t.description}</label>
+            <Textarea id="plan-description" placeholder={t.descriptionHint} value={description} onChange={(e) => setDescription(e.target.value)} rows={3} />
           </div>
-          <Button type="submit" disabled={!name} className="w-full">Create Plan</Button>
+          <Button type="submit" disabled={!name} className="w-full">{t.create}</Button>
         </form>
       </DialogContent>
     </Dialog>

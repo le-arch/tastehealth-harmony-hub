@@ -30,8 +30,6 @@ export const PreferencesTab: React.FC<PreferencesTabProps> = ({
   const tEmailNotifications = useT('Email Notifications');
   const tMetricSystem = useT('Use Metric System');
   const tLanguagePreference = useT('Language Preference');
-  const tEnglish = useT('English');
-  const tFrench = useT('French');
   const tSave = useT('Save Changes');
 
   return (
@@ -73,8 +71,6 @@ export const PreferencesTab: React.FC<PreferencesTabProps> = ({
           currentLanguage={settings.language}
           onLanguageChange={(lang) => onSettingsChange({ ...settings, language: lang })}
           label={tLanguagePreference}
-          englishLabel={tEnglish}
-          frenchLabel={tFrench}
         />
       </CardContent>
       <CardFooter>

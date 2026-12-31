@@ -1,7 +1,6 @@
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Trophy, Medal } from "lucide-react";
-import { useLanguage } from "@/contexts/LanguageContext";
 import { getLS, LS_KEYS } from "@/utils/localStorage";
 
 interface NutritionLeaderboardProps { userId?: string; }
@@ -15,7 +14,6 @@ const MOCK_USERS = [
 ];
 
 const NutritionLeaderboard = ({ userId }: NutritionLeaderboardProps) => {
-  const { language } = useLanguage();
   const myPoints = getLS<number>(LS_KEYS.POINTS, 0);
 
   const allUsers = [...MOCK_USERS, { name: 'You', points: myPoints, avatar: '⭐' }]
@@ -28,7 +26,7 @@ const NutritionLeaderboard = ({ userId }: NutritionLeaderboardProps) => {
       <CardHeader className="pb-2">
         <CardTitle className="flex items-center text-lg font-medium">
           <Trophy className="h-5 w-5 mr-2 text-amber-500" />
-          {language === 'fr' ? "Classement Nutritionnel" : "Nutrition Leaderboard"}
+          {"Nutrition Leaderboard"}
         </CardTitle>
       </CardHeader>
       <CardContent>

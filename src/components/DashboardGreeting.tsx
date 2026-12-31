@@ -55,7 +55,7 @@ const DashboardGreeting: React.FC = () => {
             />
             <div>
               <h2 className="text-xl sm:text-2xl font-bold flex items-center gap-2">
-                {greeting}, {firstName}! <span className="text-2xl">{emoji}</span>
+                {greeting}, <span data-no-translate={currentUser?.firstName ? true : undefined}>{firstName}</span>! <span className="text-2xl">{emoji}</span>
               </h2>
               <p className="text-primary-foreground/80 text-sm mt-0.5">Here's your health snapshot for today</p>
             </div>

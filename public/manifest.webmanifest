@@ -1,0 +1,15 @@
+{
+  "id": "/",
+  "name": "TasteHealth",
+  "short_name": "TasteHealth",
+  "description": "Your nutrition and daily health companion",
+  "start_url": "/dashboard",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#116749",
+  "icons": [
+    { "src": "/tastehealth-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/tastehealth-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

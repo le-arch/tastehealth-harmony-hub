@@ -6,7 +6,6 @@ import { TabsTrigger } from "@/components/ui/scrollable-tabs";
 import { ScrollableTabsList } from "@/components/ui/scrollable-tabs";
 import { Progress } from "@/components/ui/progress";
 import { Trophy, Zap, Award, LayoutDashboard, Target, Gift, Compass, Brain, Smile } from "lucide-react";
-import { useLanguage } from "@/contexts/LanguageContext";
 import { toast } from "sonner";
 import RewardSystem from "../RewardSystem";
 
@@ -29,12 +28,9 @@ const NutritionGamificationSystem = ({ userId, standalone = true }: NutritionGam
   const [userPoints, setUserPoints] = useState(getLS<number>(LS_KEYS.POINTS, 0));
   const [userLevel, setUserLevel] = useState(getLS<number>(LS_KEYS.LEVEL, 1));
   const [streak, setStreak] = useState(getLS<number>(LS_KEYS.STREAK, 0));
-  const { language } = useLanguage();
   const { isMobile } = useScreenSize();
 
-  const t = language === 'fr'
-    ? { title: "Centre de Jeu", dashboard: "Tableau", challenges: "Défis", rewards: "Récompenses", badges: "Badges", leaderboard: "Classement", quests: "Quêtes", yourPoints: "Vos Points", pointsNeeded: "Points pour prochain niveau" }
-    : { title: "Nutrition Game Center", dashboard: "Dashboard", challenges: "Challenges", rewards: "Rewards", badges: "Badges", leaderboard: "Leaderboard", quests: "Quests", yourPoints: "Your Points", pointsNeeded: "Points needed for next level" };
+  const t = { title: "Nutrition Game Center", dashboard: "Dashboard", challenges: "Challenges", rewards: "Rewards", badges: "Badges", leaderboard: "Leaderboard", quests: "Quests", yourPoints: "Your Points", pointsNeeded: "Points needed for next level" };
 
   const getPointsForNextLevel = (level: number) => Math.floor(100 * Math.pow(1.5, level - 1));
 

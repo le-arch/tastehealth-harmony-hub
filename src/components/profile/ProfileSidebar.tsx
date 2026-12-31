@@ -2,7 +2,6 @@ import React from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { useLanguage } from "@/contexts/LanguageContext";
 import { useTheme } from "@/contexts/ThemeContext";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -43,23 +42,9 @@ const itemVariants = {
 export const ProfileSidebar = ({ activePage, isOpen = false, onClose }: ProfileSidebarProps) => {
   const location = useLocation();
   const navigate = useNavigate();
-  const { language, setLanguage } = useLanguage();
   const { theme, toggleTheme } = useTheme();
 
-  const t = language === 'fr'
-    ? {
-        dashboard: "Tableau de Bord",
-        mealPlanning: "Planification",
-        progress: "Progrès",
-        signOut: "Déconnexion",
-        games: "Jeu Nutrition",
-        challenges: "Défis",
-        level: "Niveau",
-        journal: "Journal",
-        healthTips: "Conseils Santé",
-        howToUse: "Guide d'utilisation",
-      }
-    : {
+  const t = {
         dashboard: "Dashboard",
         mealPlanning: "Meal Planning",
         progress: "Progress Tracker",
@@ -70,6 +55,8 @@ export const ProfileSidebar = ({ activePage, isOpen = false, onClose }: ProfileS
         journal: "Daily Journal",
         healthTips: "Health Tips",
         howToUse: "How to Use",
+        theme: "Toggle theme",
+        close: "Close menu",
       };
 
   const navItems = [
@@ -123,7 +110,7 @@ export const ProfileSidebar = ({ activePage, isOpen = false, onClose }: ProfileS
             whileHover={{ rotate: 90, scale: 1.1 }}
             whileTap={{ scale: 0.9 }}
           >
-            <Button variant="ghost" size="icon" onClick={onClose} className="h-8 w-8 rounded-full hover:bg-destructive/10 hover:text-destructive">
+            <Button variant="ghost" size="icon" onClick={onClose} className="h-8 w-8 rounded-full hover:bg-destructive/10 hover:text-destructive" aria-label={t.close}>
               <X className="h-4 w-4" />
             </Button>
           </motion.div>
@@ -216,7 +203,7 @@ export const ProfileSidebar = ({ activePage, isOpen = false, onClose }: ProfileS
                 </motion.div>
               </TooltipTrigger>
               <TooltipContent side="right">
-                <p>Toggle theme</p>
+                <p>{t.theme}</p>
               </TooltipContent>
             </Tooltip>
 

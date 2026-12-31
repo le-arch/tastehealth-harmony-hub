@@ -4,7 +4,6 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
 import { Compass, Check } from "lucide-react";
-import { useLanguage } from "@/contexts/LanguageContext";
 import { toast } from "sonner";
 import { getLS, setLS, LS_KEYS, PointsTransaction } from "@/utils/localStorage";
 import Confetti from "@/components/Confetti";
@@ -30,7 +29,6 @@ const DEFAULT_QUESTS: Quest[] = [
 interface NutritionQuestProps { userId?: string; addPoints?: (points: number, reason: string) => void; }
 
 const NutritionQuest = ({ addPoints }: NutritionQuestProps) => {
-  const { language } = useLanguage();
   const [quests, setQuests] = useState<Quest[]>(getLS('th_quests_active', DEFAULT_QUESTS));
   const [showConfetti, setShowConfetti] = useState(false);
 
@@ -75,7 +73,7 @@ const NutritionQuest = ({ addPoints }: NutritionQuestProps) => {
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center justify-between">
-            <span className="flex items-center gap-2"><Compass className="h-5 w-5 text-purple-500" />{language === 'fr' ? "Quêtes Nutritionnelles" : "Nutrition Quests"}</span>
+            <span className="flex items-center gap-2"><Compass className="h-5 w-5 text-purple-500" />{"Nutrition Quests"}</span>
             <Button size="sm" variant="outline" onClick={resetQuests}>Reset</Button>
           </CardTitle>
         </CardHeader>
